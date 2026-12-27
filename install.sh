@@ -1,0 +1,105 @@
+#!/bin/bash
+# Installs LinacOS for the person who runs it. It needs no administrator rights, and uninstall.sh
+# puts everything back.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+id=linacos@ndhuy05
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+before=$data/linacos/before
+
+if [ "$(id -u)" = 0 ]; then
+    echo "Run this as yourself, without sudo." >&2
+    exit 1
+fi
+version=$(gnome-shell --version 2>/dev/null | awk '{print int($3)}' || true)
+if [ "$version" != 50 ]; then
+    echo "LinacOS needs GNOME 50, which comes with Ubuntu 26.04. Here is ${version:-no GNOME at all}." >&2
+    exit 1
+fi
+
+for css in "$config/gtk-3.0/gtk.css" "$config/gtk-4.0/gtk.css"; do
+    if [ -e "$css" ] && [ ! -w "$css" ]; then
+        echo "$css cannot be written, so app windows would not get their look. Nothing was changed." >&2
+        exit 1
+    fi
+done
+
+echo "Copying the shell"
+to=$data/gnome-shell/extensions/$id
+mkdir -p "$to"
+rm -rf "$to"
+cp -r "$here/$id" "$to"
+glib-compile-schemas "$to/schemas"
+
+if [ -z "$(fc-list 'Inter Variable')" ]; then
+    echo "Adding the font Inter"
+    mkdir -p "$data/fonts/linacos"
+    cp "$here"/fonts/* "$data/fonts/linacos/"
+    fc-cache -f "$data/fonts/linacos"
+fi
+
+echo "Setting the look"
+# The settings as they are now, unless an earlier install wrote them down already.
+keys="org.gnome.desktop.wm.preferences button-layout
+org.gnome.desktop.interface font-name
+org.gnome.desktop.interface gtk-theme
+org.gnome.desktop.interface icon-theme
+org.gnome.desktop.interface accent-color
+org.gnome.desktop.interface enable-hot-corners
+org.gnome.shell disable-user-extensions"
+mkdir -p "$data/linacos"
+if [ ! -f "$before" ]; then
+    while read -r schema key; do
+        echo "$schema $key $(gsettings get "$schema" "$key")"
+    done <<< "$keys" > "$before.part"
+    mv "$before.part" "$before"
+fi
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+gsettings set org.gnome.desktop.interface font-name 'Inter Variable 10'
+gsettings set org.gnome.desktop.interface accent-color blue
+# Only in a corner of the screen does the pointer belong to the menu there.
+gsettings set org.gnome.desktop.interface enable-hot-corners false
+# Yaru is Ubuntu's own look. Its blue one has the folders of a Mac.
+for key in gtk-theme icon-theme; do
+    case $(gsettings get org.gnome.desktop.interface $key) in
+    *-dark\') name=Yaru-blue-dark ;;
+    *) name=Yaru-blue ;;
+    esac
+    if [ -d "/usr/share/themes/$name" ]; then
+        gsettings set org.gnome.desktop.interface $key $name
+    fi
+done
+
+for v in 3 4; do
+    css=$config/gtk-$v.0/gtk.css
+    mkdir -p "$(dirname "$css")"
+    cp "$here/apps/gtk-$v.css" "$config/gtk-$v.0/linacos.css"
+    touch "$css"
+    # An import only counts at the very top.
+    if ! head -n 1 "$css" | awk '/linacos\.css/{f=1} END{exit !f}'; then
+        { echo '@import url("linacos.css");'; cat "$css"; } > "$css.part"
+        cat "$css.part" > "$css"
+        rm "$css.part"
+    fi
+done
+
+add() {
+    local now
+    now=$(gsettings get org.gnome.shell "$1")
+    case $now in
+    *"'$2'"*) return ;;
+    *\[\]) now="['$2']" ;;
+    *) now="${now%]}, '$2']" ;;
+    esac
+    gsettings set org.gnome.shell "$1" "$now"
+}
+drop() {
+    gsettings set org.gnome.shell "$1" "$(gsettings get org.gnome.shell "$1" | sed "s/'$2'\(, \)\?//; s/, \]/]/")"
+}
+add enabled-extensions $id
+drop disabled-extensions $id
+gsettings set org.gnome.shell disable-user-extensions false
+
+echo
+echo "Done. Log out and in again, and LinacOS is there."

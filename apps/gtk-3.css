@@ -1,0 +1,28 @@
+/* LinacOS: the look of macOS for the windows of GTK 3 apps. */
+decoration { border-radius: 14px; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled), window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar { border-top-left-radius: 14px; border-top-right-radius: 14px; }
+
+headerbar { min-height: 46px; padding: 0 9px; box-shadow: none; }
+headerbar button:not(.titlebutton) { border-radius: 99px; }
+headerbar .linked > button:not(.titlebutton):not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+headerbar .linked > button:not(.titlebutton):not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* The three lights. */
+.titlebar button.titlebutton, headerbar button.titlebutton {
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0 1.5px; border: none; border-radius: 7px;
+  background-image: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); text-shadow: none; -gtk-icon-shadow: none;
+  color: transparent; -gtk-icon-transform: scale(0.6);
+}
+.titlebar button.titlebutton.close { background-color: #ff5f57; }
+.titlebar button.titlebutton.minimize { background-color: #febc2e; }
+.titlebar button.titlebutton.maximize { background-color: #28c840; }
+.titlebar button.titlebutton:hover { color: rgba(0, 0, 0, 0.62); }
+.titlebar button.titlebutton:active { box-shadow: inset 0 0 0 7px rgba(0, 0, 0, 0.2); }
+.titlebar:backdrop button.titlebutton:not(:hover) { background-color: alpha(currentColor, 0.22); box-shadow: none; }
+
+menu, .menu, .context-menu { border-radius: 12px; padding: 5px; }
+menu menuitem, .menu menuitem { min-height: 18px; padding: 3px 11px; border-radius: 7px; }
+menu menuitem:hover, .menu menuitem:hover { background-color: #007aff; color: white; }
+popover.background { border-radius: 12px; }
+popover modelbutton { border-radius: 7px; }
+entry.search { border-radius: 99px; }

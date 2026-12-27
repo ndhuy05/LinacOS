@@ -1,0 +1,78 @@
+/* LinacOS: the look of macOS for the windows of GTK 4 apps, those of GNOME included. */
+:root {
+  --window-radius: 20px;
+  --popover-shade-color: transparent;
+  --headerbar-shade-color: transparent;
+  --headerbar-darker-shade-color: transparent;
+  --linacos-pill: rgb(255 255 255 / 85%);
+  --linacos-lift: 0 1px 5px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 7%);
+  --linacos-side: rgb(255 255 255 / 72%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --linacos-pill: rgb(255 255 255 / 11%);
+    --linacos-lift: 0 1px 5px rgb(0 0 0 / 20%), inset 0 0 0 0.5px rgb(255 255 255 / 12%);
+    --linacos-side: rgb(255 255 255 / 6%);
+  }
+}
+
+/* The three lights, drawn as discs because the buttons are as tall as the bar.
+   Their signs show once the pointer is near. */
+windowcontrols.start { margin-left: 9px; }
+windowcontrols > button, windowcontrols > button:hover, windowcontrols > button:active {
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0 4.5px; border: none; border-radius: 7px;
+  background: none; box-shadow: none; color: rgb(0 0 0 / 62%); -gtk-icon-size: 9px;
+}
+windowcontrols > button.close { background-image: radial-gradient(circle 7px at center, #ff5f57 86%, #e2463f 93%, transparent); }
+windowcontrols > button.minimize { background-image: radial-gradient(circle 7px at center, #febc2e 86%, #e1a116 93%, transparent); }
+windowcontrols > button.maximize { background-image: radial-gradient(circle 7px at center, #28c840 86%, #12ac28 93%, transparent); }
+windowcontrols > button:active { filter: brightness(0.8); }
+windowcontrols > button > image, windowcontrols > button:hover > image, windowcontrols > button:active > image {
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0; background: none; box-shadow: none; opacity: 0;
+}
+windowcontrols:hover > button > image { opacity: 1; }
+window:backdrop windowcontrols:not(:hover) > button {
+  background-image: radial-gradient(circle 7px at center, color-mix(in srgb, currentColor 22%, transparent) 93%, transparent); color: inherit;
+}
+
+/* The bar on top belongs to the window, with its buttons as pills on it. */
+headerbar { min-height: 52px; background: none; box-shadow: none; border: none; }
+toolbarview > .top-bar, toolbarview > .bottom-bar { background: none; box-shadow: none; }
+headerbar button.image-button:not(.close):not(.minimize):not(.maximize), headerbar button.text-button:not(.suggested-action):not(.destructive-action), headerbar button.image-text-button,
+headerbar menubutton > button, headerbar splitbutton > button, headerbar splitbutton > menubutton > button, headerbar button.toggle {
+  border-radius: 99px; background: var(--linacos-pill); box-shadow: var(--linacos-lift);
+}
+headerbar button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):hover { background: color-mix(in srgb, currentColor 10%, var(--linacos-pill)); }
+headerbar button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):checked { background: color-mix(in srgb, currentColor 16%, var(--linacos-pill)); }
+headerbar .linked, headerbar splitbutton { border-radius: 99px; background: var(--linacos-pill); box-shadow: var(--linacos-lift); }
+headerbar .linked > button, headerbar .linked > menubutton > button, headerbar splitbutton > button, headerbar splitbutton > menubutton > button { background: none; box-shadow: none; }
+headerbar .title { font-weight: 700; }
+
+/* The list at the side floats in the window. */
+.sidebar-pane { margin: 8px 0 8px 8px; border-radius: 14px; background: var(--linacos-side); box-shadow: var(--linacos-lift); }
+.sidebar-pane headerbar { min-height: 44px; }
+.sidebar-pane windowcontrols.start { margin-left: 3px; }
+.navigation-sidebar > row, placessidebar row, .sidebar-pane listview > row { border-radius: 8px; min-height: 30px; }
+.navigation-sidebar > row:selected, placessidebar row:selected { background: color-mix(in srgb, currentColor 11%, transparent); }
+
+/* Buttons, fields and switches. */
+button:not(.circular):not(.flat):not(.card):not(.close):not(.minimize):not(.maximize) { border-radius: 99px; }
+entry, spinbutton, .linked:not(.vertical) > entry { border-radius: 9px; }
+entry.search, searchbar entry, headerbar entry { border-radius: 99px; }
+switch { min-width: 46px; min-height: 22px; border-radius: 99px; padding: 2px; }
+switch > slider { min-width: 26px; min-height: 18px; border-radius: 99px; margin: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
+.boxed-list, .boxed-list-separate, .card { border-radius: 14px; }
+preferencesgroup .boxed-list { box-shadow: none; }
+
+/* Menus, as the ones of the bar. */
+popover > contents { border-radius: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / 22%), 0 0 0 0.5px rgb(0 0 0 / 14%); border: none; }
+popover.menu > contents { border-radius: 12px; padding: 5px; }
+popover.menu modelbutton { min-height: 24px; padding: 0 11px; border-radius: 7.5px; }
+popover.menu modelbutton:hover, popover.menu modelbutton:focus-visible { background: #007aff; color: white; outline: none; }
+popover.menu modelbutton:hover accelerator { color: white; opacity: 1; }
+popover.menu separator { margin: 5px 11px; }
+tooltip > contents, tooltip { border-radius: 7px; }
+
+/* Rolling bars are thin and round. */
+scrollbar > range > trough > slider { border-radius: 99px; }
+dialog.alert sheet, sheet { border-radius: 26px; }

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Takes LinacOS away and puts the settings back as they were before install.sh.
+set -euo pipefail
+id=linacos@ndhuy05
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+before=$data/linacos/before
+
+drop() {
+    gsettings set org.gnome.shell "$1" "$(gsettings get org.gnome.shell "$1" | sed "s/'$2'\(, \)\?//; s/, \]/]/")"
+}
+own() {
+    gsettings --schemadir "$data/gnome-shell/extensions/$id/schemas" "$1" org.gnome.shell.extensions.linacos "${@:2}" 2>/dev/null || true
+}
+# LinacOS notes here that it took the place of Ubuntu's dock.
+dock=$(own get other-dock)
+drop enabled-extensions $id
+drop disabled-extensions $id
+[ "$dock" != true ] || drop disabled-extensions ubuntu-dock@ubuntu.com
+
+if [ -f "$before" ]; then
+    while read -r schema key value; do
+        gsettings set "$schema" "$key" "$value"
+    done < "$before"
+fi
+for v in 3 4; do
+    css=$config/gtk-$v.0/gtk.css
+    rm -f "$config/gtk-$v.0/linacos.css"
+    if [ -f "$css" ]; then
+        sed -i --follow-symlinks '/^@import url("linacos.css");$/d' "$css"
+        [ -s "$css" ] || rm "$css"
+    fi
+    rmdir "$config/gtk-$v.0" 2>/dev/null || true
+done
+# The shell lets go of the extension before its files leave.
+sleep 1
+own reset-recursively
+rm -rf "$data/gnome-shell/extensions/$id" "$data/fonts/linacos" "$data/linacos" "$cache/linacos"
+
+echo "LinacOS is gone. Log out and in again to be sure everything is as before."
