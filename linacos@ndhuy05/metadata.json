@@ -3,6 +3,7 @@
   "name": "LinacOS",
   "description": "The look of macOS for GNOME: menu bar, Dock, Spotlight, Control Center and the rest, in clear liquid glass.",
   "shell-version": ["50"],
+  "session-modes": ["user", "unlock-dialog", "gdm"],
   "settings-schema": "org.gnome.shell.extensions.linacos",
   "url": "https://github.com/ndhuy05/LinacOS"
 }

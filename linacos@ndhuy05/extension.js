@@ -13,6 +13,7 @@ import {Level, openControl} from './parts/control.js';
 import {Dock} from './parts/dock.js';
 import {openFinder, stopFinder} from './parts/finder.js';
 import {Gnome} from './parts/gnome.js';
+import {Lock} from './parts/lock.js';
 import {openMission, Swipe} from './parts/mission.js';
 import {Banners, openNotes} from './parts/notes.js';
 import {Popups} from './parts/popups.js';
@@ -22,16 +23,11 @@ export default class LinacOS extends Extension {
     enable() {
         env.start(this);
         startGlass();
-        startApps();
         try {
-            this.gnome = new Gnome(this);
-            this.bar = new Bar(this);
-            this.dock = new Dock(this);
-            this.level = new Level();
-            this.banners = new Banners();
             this.popups = new Popups();
-            this.switcher = new Switcher();
-            this.swipe = new Swipe(this);
+            this.lock = new Lock();
+            this.mode = Main.sessionMode.connect('updated', () => this.#turn());
+            this.#turn();
         } catch (e) {
             // GNOME does not clean up after a failed start, and half a shell is worse than none.
             this.disable();
@@ -39,9 +35,35 @@ export default class LinacOS extends Extension {
         }
     }
 
-    disable() {
+    // The lock and login screens have nothing of the desktop.
+    #turn() {
+        const {isLocked, isGreeter} = Main.sessionMode;
+        if (isLocked || isGreeter)
+            this.#stop();
+        else
+            this.#start();
+    }
+
+    #start() {
+        if (this.running)
+            return;
+        this.running = true;
+        startApps();
+        this.gnome = new Gnome(this);
+        this.bar = new Bar(this);
+        this.dock = new Dock(this);
+        this.level = new Level();
+        this.banners = new Banners();
+        this.switcher = new Switcher();
+        this.swipe = new Swipe(this);
+    }
+
+    #stop() {
+        if (!this.running)
+            return;
+        this.running = false;
         closeSheet(0);
-        for (const part of ['swipe', 'switcher', 'popups', 'banners', 'level', 'dock', 'bar', 'gnome']) {
+        for (const part of ['swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'gnome']) {
             this[part]?.destroy();
             this[part] = null;
         }
@@ -49,6 +71,16 @@ export default class LinacOS extends Extension {
         stopTimers();
         stopTyping();
         stopApps();
+    }
+
+    disable() {
+        if (this.mode)
+            Main.sessionMode.disconnect(this.mode);
+        this.mode = 0;
+        this.#stop();
+        this.lock?.destroy();
+        this.popups?.destroy();
+        this.lock = this.popups = null;
         stopGlass();
         env.stop();
     }

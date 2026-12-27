@@ -1,6 +1,5 @@
 // Glass under what GNOME itself pops up: its menus and its questions. The writing on them is in
 // stylesheet.css.
-import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BoxPointer} from 'resource:///org/gnome/shell/ui/boxpointer.js';
@@ -30,6 +29,11 @@ export class Popups {
             return open.apply(this, args);
         });
         this.unwatch = env.watch(() => this.color());
+        this.mode = Main.sessionMode.connect('updated', () => {
+            this.dressed.forEach(d => d.undress());
+            this.dressed.clear();
+            this.color();
+        });
         this.color();
     }
 
@@ -53,8 +57,8 @@ export class Popups {
     menu = pointer => {
         const parent = pointer.get_parent();
         if (!this.dressed.has(pointer)) {
-            const glass = glassUnder(pointer, parent, 'menu', 12);
-            glass.add_constraint(new Clutter.BindConstraint({source: pointer, coordinate: Clutter.BindCoordinate.SIZE}));
+            const quick = pointer.bin.child?.has_style_class_name('quick-settings');
+            const glass = glassUnder(pointer, parent, this.locked ? 'night' : 'menu', quick ? 28 : 12, true);
             MOVES.forEach(p => pointer.bind_property(p, glass, p, GObject.BindingFlags.SYNC_CREATE));
             this.keep(pointer, glass);
         }
@@ -65,16 +69,23 @@ export class Popups {
         const {_dialog: actor} = layout;
         if (this.dressed.has(actor))
             return;
-        this.keep(actor, glassUnder(actor, layout, 'dialog', 26.5));
+        this.keep(actor, glassUnder(actor, layout, this.locked ? 'night' : 'dialog', 26.5));
     };
 
+    get locked() {
+        return Main.sessionMode.isLocked || Main.sessionMode.isGreeter;
+    }
+
     color() {
+        // There is only white writing on the lock and login screens.
+        const dark = env.dark || this.locked;
         Main.uiGroup.add_style_class_name('linacos-on');
-        Main.uiGroup.remove_style_class_name(env.dark ? 'linacos-light' : 'linacos-dark');
-        Main.uiGroup.add_style_class_name(env.dark ? 'linacos-dark' : 'linacos-light');
+        Main.uiGroup.remove_style_class_name(dark ? 'linacos-light' : 'linacos-dark');
+        Main.uiGroup.add_style_class_name(dark ? 'linacos-dark' : 'linacos-light');
     }
 
     destroy() {
+        Main.sessionMode.disconnect(this.mode);
         this.unwatch();
         this.ways.clear();
         this.dressed.forEach(d => d.undress());

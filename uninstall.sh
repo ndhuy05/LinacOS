@@ -38,4 +38,7 @@ sleep 1
 own reset-recursively
 rm -rf "$data/gnome-shell/extensions/$id" "$data/fonts/linacos" "$data/linacos" "$cache/linacos"
 
+if [ -e /usr/share/gdm/dconf/95-linacos ]; then
+    echo "The login screen still has its look. Take that away with: sudo ./login-screen.sh --remove"
+fi
 echo "LinacOS is gone. Log out and in again to be sure everything is as before."
