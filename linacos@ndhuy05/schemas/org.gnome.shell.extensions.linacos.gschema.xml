@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.linacos" path="/org/gnome/shell/extensions/linacos/">
+    <key name="glass" type="d">
+      <range min="0" max="1"/>
+      <default>0.5</default>
+      <summary>Liquid Glass: 0 is as clear as can be, 1 almost solid</summary>
+    </key>
+    <key name="magnify" type="b">
+      <default>true</default>
+      <summary>Magnify Dock icons</summary>
+    </key>
+    <key name="autohide" type="b">
+      <default>false</default>
+      <summary>Automatically hide the Dock</summary>
+    </key>
+    <key name="dock-size" type="i">
+      <range min="32" max="96"/>
+      <default>48</default>
+      <summary>Size of the Dock icons</summary>
+    </key>
+    <key name="other-dock" type="b">
+      <default>false</default>
+      <summary>Whether Ubuntu's dock was on before LinacOS took its place</summary>
+    </key>
+  </schema>
+</schemalist>

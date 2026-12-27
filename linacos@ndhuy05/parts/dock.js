@@ -1,0 +1,529 @@
+// The Dock.
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Mtk from 'gi://Mtk';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+import {getAppFavorites} from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {appIcon, FILES, lookup, open, system} from '../lib/apps.js';
+import {css, inks, measure, put, rect, REGULAR, text} from '../lib/draw.js';
+import {env} from '../lib/env.js';
+import {Glass} from '../lib/glass.js';
+import {later} from '../lib/later.js';
+import {factor, place} from '../lib/lens.js';
+import {Mover} from '../lib/mover.js';
+import {ownIcon} from '../lib/signs.js';
+import {Spring} from '../lib/spring.js';
+import {now, windowsOf} from '../lib/windows.js';
+import {actionsOf, closeAll, LINE, openMenu, r} from './menus.js';
+
+const GAP = 3.7, END = 7.5, BELOW = 5.2, LARGEST = 1.7;
+const HOP_MS = 650, HOPS = 14;
+const TRASH = 'trash:///';
+
+export class Dock {
+    constructor(shell) {
+        this.shell = shell;
+        this.items = [];
+        this.pointer = null;
+        this.swell = new Spring(0, 26, 1);
+        this.slide = new Spring(0, 12, 1);
+        this.root = new St.Widget({name: 'linacos-dock', style_class: 'linacos'});
+        this.glass = new Glass();
+        this.hit = new St.Widget({reactive: true, accessible_name: 'Dock', name: 'linacos-dock-hit'});
+        this.tip = new Glass([], 'label');
+        this.name = new St.Widget();
+        this.strut = new St.Widget({name: 'linacos-dock-room'});
+        this.edge = new St.Widget({name: 'linacos-dock-edge', reactive: true, visible: false});
+        this.icons = new St.Widget();
+        for (const a of [this.glass, this.icons, this.hit, this.tip, this.name])
+            this.root.add_child(a);
+        Main.layoutManager.addChrome(this.root, {trackFullscreen: true});
+        Main.layoutManager.addChrome(this.strut, {affectsStruts: true, trackFullscreen: true});
+        Main.layoutManager.addChrome(this.edge, {trackFullscreen: true});
+        this.mover = new Mover(this.root, dt => this.step(dt));
+        this.listen();
+
+        this.trash = Gio.File.new_for_uri(TRASH);
+        try {
+            this.bin = this.trash.monitor_directory(Gio.FileMonitorFlags.NONE, null);
+            this.bin.connect('changed', () => this.lookInTrash());
+        } catch (e) {
+            console.warn(`LinacOS: cannot watch the trash: ${e.message}`);
+        }
+        // When GNOME ends it takes the Dock away first, and tells of the programs after that.
+        this.root.connect('destroy', () => {
+            this.gone = true;
+            this.mover.stop();
+        });
+        const again = () => {
+            this.soon ||= later(20, () => {
+                this.soon = null;
+                if (!this.gone)
+                    this.refresh();
+            });
+        };
+        const [favorites, tracker] = [getAppFavorites(), Shell.WindowTracker.get_default()];
+        this.signals = [
+            [favorites, favorites.connect('changed', again)], [system(), system().connect('app-state-changed', again)],
+            [system(), system().connect('installed-changed', again)], [tracker, tracker.connect('tracked-windows-changed', again)],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.build())],
+        ];
+        this.unwatch = env.watch(() => this.build());
+        this.build();
+        this.lookInTrash();
+    }
+
+    /** Everything that depends on the settings and the screen. */
+    build() {
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m)
+            return;
+        const u = env.unit;
+        this.screen = rect(m.x / u, m.y / u, m.width / u, m.height / u);
+        this.size = env.settings.get_int('dock-size');
+        this.hides = env.settings.get_boolean('autohide');
+        this.high = this.size + 20;
+        // Room for the largest icon and a name above it.
+        this.room = Math.ceil(this.size * LARGEST + 90);
+        this.top = Math.round(this.screen.h - this.high - BELOW) - (this.screen.h - this.room);
+        this.base = this.top + this.high - 10;
+        put(this.root, rect(this.screen.x, this.screen.y + this.screen.h - this.room, this.screen.w, this.room));
+        put(this.edge, rect(this.screen.x, this.screen.y + this.screen.h - 2, this.screen.w, 2));
+        this.edge.visible = this.hides;
+        this.items.forEach(i => i.actor.destroy());
+        this.items = [];
+        this.refresh(true);
+        this.slide.jump(this.hides ? this.away : 0);
+        put(this.strut, rect(this.screen.x + this.screen.w / 2 - 20, this.screen.y + this.screen.h - this.room + this.top, 40, this.hides ? 0 : this.room - this.top));
+        this.mover.go();
+    }
+
+    get away() {
+        return this.room - this.top + 40;
+    }
+
+    /** What belongs into the Dock now, in order. */
+    wanted() {
+        const pins = getAppFavorites().getFavorites().filter(a => a.get_id() !== FILES);
+        const files = lookup(FILES);
+        const running = system().get_running().filter(a => a !== files && !pins.includes(a) && windowsOf(a).length)
+            .sort((a, b) => a.get_pids()[0] - b.get_pids()[0]);
+        const app = a => ({key: a.get_id(), kind: 'app', app: a});
+        // Those that ran before keep their places.
+        const at = a => {
+            const i = this.items.findIndex(x => x.key === a.get_id());
+            return i < 0 ? 999 : i;
+        };
+        running.sort((a, b) => at(a) - at(b));
+        return [
+            ...files ? [app(files)] : [], {key: 'apps', kind: 'apps'}, ...pins.map(app), ...running.map(app),
+            {key: 'line', kind: 'line'}, {key: 'downloads', kind: 'downloads'}, {key: 'trash', kind: 'trash'},
+        ];
+    }
+
+    refresh(first = false) {
+        const old = new Map(this.items.map(i => [i.key, i]));
+        this.items = this.wanted().map(w => {
+            const item = old.get(w.key);
+            old.delete(w.key);
+            return item ? Object.assign(item, w) : this.make(w, first);
+        });
+        for (const {actor} of old.values())
+            actor.ease({opacity: 0, duration: 160, onComplete: () => actor.destroy()});
+        for (const i of this.items) {
+            const open_ = i.app && windowsOf(i.app).length > 0;
+            if (i.dot && i.dot.opacity !== (open_ ? 255 : 0))
+                i.dot.ease({opacity: open_ ? 255 : 0, duration: first ? 0 : 200});
+            if (open_ && i.hop)
+                i.hop.last = Math.min(i.hop.last, Math.floor(i.hop.ms / HOP_MS));
+        }
+        this.settle(first);
+    }
+
+    make(w, first) {
+        const {size} = this, big = size * LARGEST;
+        const ink = inks('menu').dark ? [255, 255, 255] : [0, 0, 0];
+        const item = {...w, x: new Spring(0, 18, 0.86), grow: new Spring(first ? 1 : 0.2, 18, 0.86), fresh: true};
+        item.actor = new St.Widget({opacity: first ? 255 : 0});
+        this.icons.add_child(item.actor);
+        if (w.kind === 'line') {
+            item.pic = put(new St.Widget({style: `background-color: ${css([...ink, 0.42])};`}), rect(-0.5, this.base - size, 1, size), item.actor);
+        } else {
+            const r1 = rect(-big / 2, this.base - big, big, big);
+            item.pic = w.kind === 'app' ? appIcon(item.actor, w.app, r1) : ownIcon(item.actor, w.kind, r1, this.full);
+            item.pic.set_pivot_point(0.5, 1);
+        }
+        if (w.kind === 'app')
+            item.dot = put(new St.Widget({opacity: 0, style: `background-color: ${css([...ink, 0.85])}; border-radius: 3px;`}), rect(-2.15, this.top + this.high - 5.8 - 2.15, 4.3, 4.3), item.actor);
+        item.actor.ease({opacity: 255, duration: 160});
+        return item;
+    }
+
+    /** Works out where everything rests, and sends it there. */
+    settle(first = false) {
+        const slot = i => i.kind === 'line' ? this.size / 2 : this.size + GAP;
+        const wide = this.items.reduce((sum, i) => sum + slot(i), 0);
+        let x = (this.screen.w - wide) / 2;
+        this.ends = [x - END, x + wide + END].map((end, i) => {
+            const s = this.ends?.[i] ?? new Spring(end, 18, 0.86);
+            first ? s.jump(end) : s.to(end);
+            return s;
+        });
+        for (const i of this.items) {
+            i.slot = slot(i);
+            const at = x + i.slot / 2;
+            first || i.fresh ? i.x.jump(at) : i.x.to(at);
+            i.fresh = false;
+            i.grow.to(1);
+            x += i.slot;
+        }
+        this.aim();
+        this.mover.go();
+    }
+
+    /** Tells the windows where they shrink to. */
+    aim() {
+        const u = env.unit, y = this.screen.y + this.screen.h - this.room + this.base - this.size;
+        for (const i of this.items) {
+            const r1 = new Mtk.Rectangle({x: Math.round((this.screen.x + i.x.end - this.size / 2) * u), y: Math.round(y * u), width: Math.round(this.size * u), height: Math.round(this.size * u)});
+            for (const w of i.app ? windowsOf(i.app) : [])
+                w.set_icon_geometry(r1);
+        }
+    }
+
+    step(dt) {
+        const reach = 3 * this.size, p = this.pointer ?? this.last ?? 0;
+        let moving = false;
+        for (const s of [this.swell, this.slide, ...this.ends, ...this.items.flatMap(i => [i.x, i.grow])])
+            moving = !s.still && s.step(dt) || moving;
+        const k = this.swell.x;
+        const shown = x => x + k * (place(x - p, reach) - (x - p));
+        for (const i of this.items) {
+            let [x, y] = [shown(i.x.x), 0];
+            i.scale = i.kind === 'line' ? 1 : (1 + k * (factor(i.x.x - p, reach) - 1)) * i.grow.x;
+            if (i.hop) {
+                i.hop.ms += dt * 1000;
+                const t = i.hop.ms % HOP_MS / HOP_MS;
+                y = -4 * t * (1 - t) * this.size / 2;
+                moving = true;
+                // It lands before it stops.
+                if (Math.floor(i.hop.ms / HOP_MS) > i.hop.last)
+                    i.hop = null;
+            }
+            if (i === this.drag?.item) {
+                x = this.drag.x;
+                y = this.drag.y;
+            }
+            i.at = x;
+            i.actor.translation_x = x * env.unit;
+            i.pic.translation_y = y * env.unit;
+            if (i.kind !== 'line')
+                i.pic.set_scale(i.scale / LARGEST, i.scale / LARGEST);
+        }
+        const [left, right] = this.ends.map(s => shown(s.x));
+        this.plate = rect(left, this.top, right - left, this.high);
+        this.glass.set([{make: 'dock', ...this.plate, r: Math.round(this.high * 0.31), round: true}]);
+        this.root.translation_y = this.slide.x * env.unit;
+        const up = this.pointer !== null && env.settings.get_boolean('magnify') ? this.size * 0.7 : 0;
+        put(this.hit, rect(left, this.top - up, right - left, this.room - this.top + up));
+        this.drawName();
+        return moving;
+    }
+
+    itemAt(x) {
+        return this.items.find(i => i.kind !== 'line' && Math.abs(x - i.x.end) <= i.slot / 2);
+    }
+
+    /** From where the pointer is to where that rests, or the icon under it would be another one. */
+    listen() {
+        const {hit} = this;
+        const at = e => {
+            const [x, y] = e.get_coords();
+            return [x / env.unit - this.screen.x, y / env.unit - (this.screen.y + this.screen.h - this.room)];
+        };
+        const move = e => {
+            const [x, y] = at(e);
+            if (this.held && !this.drag && Math.hypot(x - this.held.x, y - this.held.y) > 6 && this.held.item.kind === 'app' && this.held.item.key !== FILES)
+                this.lift(x, y);
+            if (this.drag) {
+                this.carry(x, y);
+                return Clutter.EVENT_STOP;
+            }
+            this.pointer = this.last = x;
+            this.swell.to(env.settings.get_boolean('magnify') ? 1 : 0);
+            this.over = this.itemAt(x);
+            this.mover.go();
+            return Clutter.EVENT_PROPAGATE;
+        };
+        hit.connect('enter-event', (_, e) => {
+            this.unhide?.();
+            this.slide.to(0);
+            return move(e);
+        });
+        hit.connect('motion-event', (_, e) => move(e));
+        hit.connect('leave-event', () => {
+            if (!this.drag)
+                this.leave();
+        });
+        hit.connect('button-press-event', (_, e) => {
+            const item = this.itemAt(at(e)[0]);
+            if (!item)
+                return Clutter.EVENT_PROPAGATE;
+            if (e.get_button() === 3) {
+                this.menu(item);
+            } else {
+                const [x, y] = at(e);
+                this.held = {item, x, y, button: e.get_button()};
+                item.pic.opacity = 153;
+            }
+            return Clutter.EVENT_STOP;
+        });
+        hit.connect('button-release-event', (_, e) => {
+            const {held} = this;
+            this.held = null;
+            if (this.drag) {
+                this.drop();
+            } else if (held) {
+                held.item.pic.opacity = 255;
+                if (this.itemAt(at(e)[0]) === held.item)
+                    this.choose(held.item, held.button === 2 || Boolean(e.get_state() & Clutter.ModifierType.CONTROL_MASK));
+            }
+            return Clutter.EVENT_STOP;
+        });
+        hit.connect('touch-event', (_, e) => {
+            const item = this.itemAt(at(e)[0]);
+            if (e.type() !== Clutter.EventType.TOUCH_END || !item)
+                return Clutter.EVENT_PROPAGATE;
+            this.choose(item);
+            return Clutter.EVENT_STOP;
+        });
+        hit.connect('scroll-event', () => Clutter.EVENT_STOP);
+        this.edge.connect('enter-event', () => {
+            this.unhide?.();
+            this.unhide = later(200, () => {
+                this.slide.to(0);
+                this.mover.go();
+                this.hideSoon(1200);
+            });
+        });
+        this.edge.connect('leave-event', () => this.hideSoon(400));
+    }
+
+    leave() {
+        this.pointer = null;
+        this.over = null;
+        if (this.held)
+            this.held.item.pic.opacity = 255;
+        this.held = null;
+        this.swell.to(0);
+        this.hideSoon(400);
+        this.mover.go();
+    }
+
+    hideSoon(ms) {
+        if (!this.hides)
+            return;
+        this.unhide?.();
+        this.unhide = later(ms, () => {
+            if (this.hides && this.pointer === null && !this.drag) {
+                this.slide.to(this.away);
+                this.mover.go();
+            }
+        });
+    }
+
+    lift(x, y) {
+        this.drag = {item: this.held.item, x, y: 0, grab: global.stage.grab(this.hit), pinned: getAppFavorites().isFavorite(this.held.item.key)};
+        this.icons.set_child_above_sibling(this.drag.item.actor, null);
+        this.carry(x, y);
+    }
+
+    carry(x, y) {
+        const d = this.drag;
+        d.x = x;
+        d.y = y - (this.base - this.size / 2);
+        this.pointer = this.last = x;
+        d.out = y <= this.top - this.size;
+        // Its place among the pins is where the pointer is.
+        const others = this.items.filter(i => i !== d.item);
+        const first = others.findIndex(i => i.kind === 'apps') + 1;
+        const pins = others.filter(i => i.kind === 'app' && i.key !== FILES && getAppFavorites().isFavorite(i.key)).length;
+        const to = Math.min(Math.max(others.findIndex(i => i.x.end + i.slot / 2 > x), first), first + pins);
+        others.splice(to, 0, d.item);
+        d.pos = to - first;
+        if (others.some((i, n) => i !== this.items[n])) {
+            this.items = others;
+            this.settle();
+        }
+        this.mover.go();
+    }
+
+    drop() {
+        const {item, grab, out, pos, pinned} = this.drag;
+        grab.dismiss();
+        this.drag = null;
+        const pins = getAppFavorites();
+        item.pic.opacity = 255;
+        item.x.jump(item.at);
+        if (out && pinned)
+            pins._removeFavorite(item.key);
+        else if (!out && pinned)
+            pins.moveFavoriteToPos(item.key, this.pinAt(pos, item.key));
+        else if (!out)
+            pins._addFavorite(item.key, this.pinAt(pos, item.key));
+        pins.emit('changed');
+        this.settle();
+        this.leave();
+    }
+
+    // The file manager may be among the pins, but is not shown there.
+    pinAt(pos, key) {
+        const ids = getAppFavorites()._getIds().filter(id => id !== key);
+        const files = ids.indexOf(FILES);
+        return files >= 0 && files <= pos ? pos + 1 : pos;
+    }
+
+    /** For Mission Control, which lies below the Dock but has the pointer. */
+    pressed(x, y) {
+        const p = this.plate, item = this.itemAt(x - this.screen.x);
+        if (item && y >= this.screen.y + this.screen.h - this.room + p.y)
+            this.choose(item);
+    }
+
+    choose(item, fresh = false) {
+        switch (item.kind) {
+        case 'apps':
+            this.shell.apps();
+            break;
+        case 'downloads':
+            open(GLib.filename_to_uri(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ?? GLib.get_home_dir(), null));
+            break;
+        case 'trash':
+            open(TRASH);
+            break;
+        default:
+            this.start(item, fresh);
+        }
+    }
+
+    start(item, fresh) {
+        const {app} = item;
+        if (!windowsOf(app).length)
+            this.bounce(app);
+        if (fresh && app.can_open_new_window())
+            app.open_new_window(-1);
+        else
+            app.activate();
+    }
+
+    /** Has the icon of a program hop until it has a window. */
+    bounce(app) {
+        const item = this.items.find(i => i.app === app);
+        if (!item || !St.Settings.get().enable_animations)
+            return;
+        item.hop = {ms: 0, last: HOPS - 1};
+        this.mover.go();
+    }
+
+    tipOf(item) {
+        return Math.min(this.base - this.size * (item.scale ?? 1) * 0.9, this.top);
+    }
+
+    menu(item) {
+        const {app} = item;
+        const pins = getAppFavorites();
+        const own = app ? windowsOf(app) : [];
+        let rows;
+        if (item.kind === 'trash') {
+            rows = [r('Open', () => open(TRASH)), LINE, r('Empty Trash…', () => this.empty(), {icon: 'user-trash-symbolic', live: this.full})];
+        } else if (!app) {
+            rows = [r('Open', () => this.choose(item))];
+        } else {
+            const pinned = pins.isFavorite(item.key);
+            rows = [
+                ...own.slice(0, 12).map(w => r((w.get_title() || app.get_name()).slice(0, 48), () => Main.activateWindow(w), {check: w === global.display.focus_window})),
+                LINE,
+                r('New Window', () => this.start(item, true), {live: !own.length || app.can_open_new_window()}),
+                ...actionsOf(app).filter(a => a.label !== 'New Window'),
+                LINE,
+                item.key !== FILES && r(pinned ? 'Remove from Dock' : 'Keep in Dock', () => pinned ? pins._removeFavorite(item.key) && pins.emit('changed') : pins._addFavorite(item.key, -1) && pins.emit('changed')),
+                LINE,
+                own.length > 0 && r('Minimize', () => own.forEach(w => w.minimize())),
+                own.length > 0 && r(closeAll(own.length), () => own.forEach(w => w.delete(now()))),
+                own.length > 0 && r('Quit', () => app.request_quit()),
+            ];
+        }
+        this.over = null;
+        openMenu(rows, {x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
+        this.drawName();
+    }
+
+    empty() {
+        Gio.DBus.session.call('org.gnome.Nautilus', '/org/gnome/Nautilus/FileOperations2', 'org.gnome.Nautilus.FileOperations2', 'EmptyTrash',
+            new GLib.Variant('(ba{sv})', [true, {}]), null, Gio.DBusCallFlags.NONE, -1, null, (bus, res) => {
+                try {
+                    bus.call_finish(res);
+                } catch (e) {
+                    Main.notifyError('The trash could not be emptied', e.message);
+                }
+            });
+    }
+
+    lookInTrash() {
+        this.trash.query_info_async('trash::item-count', Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_LOW, null, (file, res) => {
+            let full = false;
+            try {
+                full = file.query_info_finish(res).get_attribute_uint32('trash::item-count') > 0;
+            } catch {
+                // Without a trash there is nothing in it.
+            }
+            const item = this.items?.find(i => i.kind === 'trash');
+            if (!item || full === Boolean(this.full))
+                return;
+            this.full = full;
+            const {pic} = item;
+            item.pic = ownIcon(item.actor, 'trash', rect(-this.size * LARGEST / 2, this.base - this.size * LARGEST, this.size * LARGEST, this.size * LARGEST), full);
+            item.pic.set_pivot_point(0.5, 1);
+            pic.destroy();
+            this.mover.go();
+        });
+    }
+
+    drawName() {
+        const item = this.drag || this.held ? null : this.over;
+        if (item !== this.named) {
+            this.named = item;
+            this.name.destroy_all_children();
+            this.tip.set([]);
+            if (item) {
+                const words = {apps: 'Apps', downloads: 'Downloads', trash: 'Trash'}[item.kind] ?? item.app.get_name();
+                this.wide = Math.ceil(measure(words, 12.5, REGULAR)[0]) + 27;
+                text(this.name, words, rect(0, 0, this.wide, 26.3), 12.5, REGULAR, inks('menu').text, 'center');
+            }
+        }
+        if (!item)
+            return;
+        const [x, y] = [item.at - this.wide / 2, this.tipOf(item) - 40];
+        this.tip.set([{make: 'label', ...rect(x, y, this.wide, 26.3), r: 13.15, round: true}]);
+        this.name.set_position(x * env.unit, y * env.unit);
+    }
+
+    /** Where it begins, for what must end above it. */
+    get roof() {
+        return this.screen.y + this.screen.h - (this.hides ? 0 : this.room - this.top);
+    }
+
+    destroy() {
+        this.drag?.grab.dismiss();
+        this.unwatch();
+        this.mover.stop();
+        this.bin?.cancel();
+        this.signals.forEach(([o, id]) => o.disconnect(id));
+        [this.root, this.strut, this.edge].forEach(a => a.destroy());
+        this.items = null;
+    }
+}

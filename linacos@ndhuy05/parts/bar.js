@@ -1,0 +1,284 @@
+// The menu bar: GNOME's own bar without its look, with the titles of the program in front on the left
+// and what is going on in the computer on the right.
+import Atk from 'gi://Atk';
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {BLACK, BOLD, fill, hex, icon, measure, MEDIUM, put, rect, text, WHITE} from '../lib/draw.js';
+import {env} from '../lib/env.js';
+import {later} from '../lib/later.js';
+import {quick} from '../lib/quick.js';
+import {closeSheet, openSheet} from '../lib/sheet.js';
+import {battery, sign, waves} from '../lib/signs.js';
+import {frontApp} from '../lib/windows.js';
+import {openMenu, rowsOf, titles} from './menus.js';
+
+const HIGH = 30;
+const SIGNAL = {none: 0, weak: 1, ok: 2, good: 2, excellent: 3};
+
+export class Bar {
+    constructor(shell) {
+        this.shell = shell;
+        this.white = true;
+        this.items = [];
+        this.lit = null;
+        const {panel} = Main;
+        const area = panel.statusArea;
+        panel.add_style_class_name('linacos-bar');
+        this.left = new St.Widget({style_class: 'linacos', height: HIGH * env.unit});
+        this.right = new St.Widget({style_class: 'linacos', height: HIGH * env.unit});
+        panel._leftBox.insert_child_at_index(this.left, 0);
+        panel._rightBox.add_child(this.right);
+        this.hidden = [area.activities, area.dateMenu].filter(Boolean).map(b => b.container);
+        this.hidden.forEach(c => c.hide());
+        this.clock = new GnomeDesktop.WallClock();
+        const tracker = Shell.WindowTracker.get_default();
+        const backdrop = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+        this.signals = [
+            [tracker, tracker.connect('notify::focus-app', () => this.drawLeft())],
+            [this.clock, this.clock.connect('notify::clock', () => this.drawRight())],
+            [backdrop, backdrop.connect('changed', () => this.look())],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.look())],
+            [Main.layoutManager, Main.layoutManager.connect('startup-complete', () => this.look())],
+            [Main.sessionMode, Main.sessionMode.connect('updated', () => this.hidden.forEach(c => c.hide()))],
+        ];
+        this.unwatch = env.watch(() => {
+            this.draw();
+            this.look();
+        });
+        this.draw();
+        this.look();
+        this.join();
+    }
+
+    // GNOME loads its quick settings a moment after it starts.
+    join() {
+        if (!quick.ready) {
+            this.tries = (this.tries ?? 0) + 1;
+            if (this.tries < 300)
+                this.unwait = later(200, () => this.join());
+            return;
+        }
+        this.restore = quick.strip();
+        const home = Main.panel.statusArea.quickSettings;
+        home.reactive = false;
+        const box = quick.indicators;
+        const show = () => {
+            home.container.visible = box.get_children().some(c => c.visible);
+        };
+        for (const c of box.get_children())
+            this.signals.push([c, c.connect('notify::visible', show)]);
+        this.signals.push([Main.sessionMode, Main.sessionMode.connect('updated', show)]);
+        show();
+        const again = () => {
+            this.soon ||= later(50, () => {
+                this.soon = null;
+                this.drawRight();
+            });
+        };
+        for (const toggle of [quick.wifi, quick.wired].filter(Boolean)) {
+            for (const what of ['icon-name', 'checked', 'visible'])
+                this.signals.push([toggle, toggle.connect(`notify::${what}`, again)]);
+        }
+        const power = Main.panel.statusArea.quickSettings._system?.quickSettingsItems[0]?.powerToggle;
+        if (power)
+            this.signals.push([power, power.connect('notify::title', again)], [power, power.connect('notify::gicon', again)], [power, power.connect('notify::visible', again)]);
+        this.drawRight();
+    }
+
+    /** Black or white, whichever can be read on the wallpaper. */
+    look() {
+        this.unlook?.();
+        // A new wallpaper takes a second to fade in.
+        this.unlook = later(1200, () => {
+            const m = Main.layoutManager.primaryMonitor, shot = new Shell.Screenshot();
+            if (!m)
+                return;
+            const lumas = [];
+            for (let i = 0; i < 12; i++) {
+                shot.pick_color(Math.round(m.x + m.width * (i + 0.5) / 12), m.y + 2, (_, res) => {
+                    const [, c] = shot.pick_color_finish(res);
+                    lumas.push((0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 255);
+                    const white = lumas.reduce((a, b) => a + b, 0) / lumas.length < 0.62;
+                    if (lumas.length === 12 && white !== this.white && this.left) {
+                        this.white = white;
+                        this.draw();
+                    }
+                });
+            }
+        });
+    }
+
+    get ink() {
+        return this.white ? WHITE : [...BLACK.slice(0, 3), 0.88];
+    }
+
+    draw() {
+        this.drawLeft();
+        this.drawRight();
+    }
+
+    // `kind` is `menu`, or the name of the panel that the place opens.
+    place(side, x, w, which, name, kind = 'menu') {
+        const actor = put(new St.Widget({reactive: true, accessible_name: name, accessible_role: Atk.Role.MENU}), rect(Math.round(x), 0, w, HIGH), side);
+        const back = fill(actor, rect(kind === 'menu' || w > 60 ? 0 : 2, 3, kind === 'menu' || w > 60 ? w : w - 4, HIGH - 6), 12, [...this.ink.slice(0, 3), 0.12]);
+        back.visible = this.lit?.which === which;
+        const item = {actor, back, which, kind, side};
+        const down = () => {
+            this.press(item);
+            return Clutter.EVENT_STOP;
+        };
+        actor.connect('button-press-event', down);
+        actor.connect('touch-event', (_, e) => e.type() === Clutter.EventType.TOUCH_BEGIN ? down() : Clutter.EVENT_PROPAGATE);
+        this.items.push(item);
+        if (back.visible)
+            this.lit = item;
+        return actor;
+    }
+
+    wipe(side) {
+        side.destroy_all_children();
+        this.items = this.items.filter(i => i.side !== side);
+    }
+
+    drawLeft() {
+        this.wipe(this.left);
+        this.app = frontApp();
+        const logo = this.place(this.left, 10, 34, 'logo', 'System');
+        icon(logo, 'start-here-symbolic', rect(9, 7, 16, 16), this.ink);
+        let x = 43.5;
+        for (const which of titles(this.app)) {
+            const name = which === 'app' ? this.app?.get_name() ?? 'Desktop' : which;
+            const weight = which === 'app' ? BOLD : MEDIUM;
+            const w = Math.round((measure(name, 12.5, weight)[0] + 21) * 2) / 2;
+            text(this.place(this.left, x, w, which, name), name, rect(0, 0, w, HIGH), 12.5, weight, this.ink, 'center');
+            x += w;
+        }
+        this.left.width = x * env.unit;
+    }
+
+    drawRight() {
+        this.wipe(this.right);
+        const c = this.ink;
+        let x = 0;
+        const add = (w, which, name, kind) => {
+            const actor = this.place(this.right, x, w, which, name, kind);
+            x += w;
+            return actor;
+        };
+        const b = quick.battery;
+        if (b) {
+            const [level, plugged] = [b.Percentage / 100, b.State !== 2];
+            battery(add(40, 'battery', `Battery, ${Math.round(b.Percentage)}%`), 19, 15, level, plugged, !plugged && level <= 0.2 ? hex(0xff3b30) : c, c);
+        }
+        const {wifi, wired} = quick;
+        if (wifi || wired?.visible) {
+            const name = wifi?.icon_name ?? '';
+            const signal = /signal-(\w+)/.exec(name)?.[1];
+            const spot = add(40, 'wifi', 'Network');
+            if (wired?.checked && !(wifi?.checked && SIGNAL[signal]))
+                sign(spot, 'wired', 20, 15, c);
+            else
+                waves(spot, 20, 15, wifi?.checked ? SIGNAL[signal] ?? 0 : 0, c);
+        }
+        sign(add(40, 'search', 'Search', 'search'), 'search', 20, 15, c);
+        sign(add(38.6, 'control', 'Control Center', 'control'), 'switches', 19.3, 15, c);
+        const now = GLib.DateTime.new_now_local();
+        const half = env.desktop.get_string('clock-format') === '12h';
+        const words = `${now.format('%a %b %-e')}  ${now.format(half ? '%-l:%M %p' : '%H:%M')}`;
+        const w = Math.round((measure(words, 12.5, MEDIUM)[0] + 21) * 2) / 2;
+        text(add(w, 'notes', words, 'notes'), words, rect(0, 0, w, HIGH), 12.5, MEDIUM, c, 'center');
+        this.right.width = (x + 10) * env.unit;
+    }
+
+    /** The title at a point of the stage. */
+    at(x, y) {
+        const [sx, sy] = [x * env.unit, y * env.unit];
+        return this.items.find(({actor}) => {
+            const e = actor.get_transformed_extents();
+            return sx >= e.get_x() && sx < e.get_x() + e.get_width() && sy >= e.get_y() && sy < e.get_y() + e.get_height();
+        });
+    }
+
+    press(item) {
+        const same = this.lit === item && openSheet();
+        closeSheet(same ? undefined : 0);
+        if (!same)
+            this.open(item);
+    }
+
+    /** Lights up a title for as long as the sheet that belongs to it is open. */
+    light(which) {
+        const item = this.items.find(i => i.which === which);
+        this.lit?.back.hide();
+        this.lit = item ?? null;
+        item?.back.show();
+        return () => {
+            if (this.lit?.which === which) {
+                this.lit.back.hide();
+                this.lit = null;
+            }
+        };
+    }
+
+    open(item) {
+        if (item.kind !== 'menu') {
+            this.shell[item.kind]();
+            return;
+        }
+        const beside = by => {
+            const menus = this.items.filter(i => i.kind === 'menu').sort((a, b) => a.actor.get_transformed_position()[0] - b.actor.get_transformed_position()[0]);
+            const next = menus[(menus.findIndex(i => i.which === item.which) + by + menus.length) % menus.length];
+            closeSheet(0);
+            this.open(next);
+            return true;
+        };
+        const [x] = item.actor.get_transformed_position();
+        const dark = this.light(item.which);
+        const rows = rowsOf(item.which, this.app, this.shell);
+        openMenu(rows, {
+            x: x / env.unit - 5, y: Main.layoutManager.primaryMonitor.y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
+            over: (px, py) => {
+                const other = this.at(px, py);
+                if (!other || other.kind !== 'menu' || other.which === item.which)
+                    return false;
+                closeSheet(0);
+                this.open(other);
+                return true;
+            },
+        });
+    }
+
+    /** For sheets: a press on the bar goes to the bar. */
+    outside(x, y) {
+        const item = this.at(x, y);
+        if (item)
+            this.press(item);
+        return Boolean(item);
+    }
+
+    destroy() {
+        this.unwatch();
+        this.unwait?.();
+        this.unlook?.();
+        this.soon?.();
+        this.signals.forEach(([o, id]) => o.disconnect(id));
+        this.restore?.();
+        const {panel} = Main;
+        const home = panel.statusArea.quickSettings;
+        if (home) {
+            home.reactive = true;
+            home.container.show();
+        }
+        this.left.destroy();
+        this.right.destroy();
+        this.left = this.right = null;
+        panel.remove_style_class_name('linacos-bar');
+        panel._updatePanel();
+    }
+}

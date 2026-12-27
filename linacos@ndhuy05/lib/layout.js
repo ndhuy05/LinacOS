@@ -1,0 +1,45 @@
+// Where windows go in Mission Control, and the days of a month.
+
+/** How many columns this wide fit into `room`. */
+export const columns = (room, wide, most) => Math.min(Math.max(Math.floor(room / wide), 1), most);
+
+/**
+ * Places for windows of these [width, height] inside `area`, in rows, all at one scale and as large
+ * as possible but never larger than they are. Neighbours keep `gap` apart, and rows `below`.
+ */
+export function arrange(sizes, area, gap, below) {
+    const n = sizes.length;
+    const split = count => {
+        const per = Math.ceil(n / count), rows = [];
+        for (let i = 0; i < n; i += per)
+            rows.push(sizes.slice(i, i + per));
+        return rows;
+    };
+    const wide = r => r.reduce((sum, s) => sum + s[0], 0);
+    const high = r => Math.max(...r.map(s => s[1]));
+    const scale = rows => {
+        const tall = (area.h - below * (rows.length - 1)) / rows.reduce((sum, r) => sum + high(r), 0);
+        return Math.max(Math.min(tall, 1, ...rows.map(r => (area.w - gap * (r.length - 1)) / wide(r))), 0.01);
+    };
+    let rows = [], k = 0;
+    for (let count = 1; count <= n; count++) {
+        const next = split(count);
+        if (scale(next) > k)
+            [rows, k] = [next, scale(next)];
+    }
+    const total = rows.reduce((sum, r) => sum + high(r) * k, 0) + below * (rows.length - 1);
+    const out = [];
+    let y = area.y + (area.h - total) / 2;
+    for (const r of rows) {
+        let x = area.x + (area.w - wide(r) * k - gap * (r.length - 1)) / 2;
+        for (const [w, h] of r) {
+            out.push({x, y: y + (high(r) - h) * k / 2, w: w * k, h: h * k});
+            x += w * k + gap;
+        }
+        y += high(r) * k + below;
+    }
+    return out;
+}
+
+/** Day of the week of the first of the month (Sunday is 0), and how many days it has. */
+export const month = (year, m) => [new Date(year, m - 1, 1).getDay(), new Date(year, m, 0).getDate()];

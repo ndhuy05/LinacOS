@@ -1,0 +1,105 @@
+// gjs -m tests/test.js
+import System from 'system';
+import {evaluate} from '../linacos@ndhuy05/lib/calc.js';
+import {score, best} from '../linacos@ndhuy05/lib/search.js';
+import {arrange, columns, month} from '../linacos@ndhuy05/lib/layout.js';
+import {factor, place} from '../linacos@ndhuy05/lib/lens.js';
+import {look, corner} from '../linacos@ndhuy05/lib/look.js';
+import {tile} from '../linacos@ndhuy05/lib/tile.js';
+import {Spring} from '../linacos@ndhuy05/lib/spring.js';
+import {parse} from '../linacos@ndhuy05/lib/path.js';
+
+let failed = 0, passed = 0;
+const same = (got, want, what) => {
+    const [g, w] = [JSON.stringify(got), JSON.stringify(want)];
+    if (g === w)
+        passed++;
+    else {
+        failed++;
+        print(`FAIL ${what}: got ${g}, want ${w}`);
+    }
+};
+const near = (got, want, by, what) => same(Math.abs(got - want) <= by, true, `${what} (${got} near ${want})`);
+
+for (const [q, a] of [['2+2*3', '8'], ['(2+2)*3', '12'], ['2^3^2', '512'], ['-2^2', '-4'], ['10/4', '2.5'], ['0.1+0.2', '0.3'], ['200*15%', '30'], ['7 × 6 =', '42'], ['3/3000000000', '1e-9']])
+    same(evaluate(q), a, q);
+for (const q of ['', '42', '-5', 'c++', '1/0', '(1+2', '2+', 'win-r', '1.2.3+1', '('.repeat(5000), `1+${'-'.repeat(5000)}1`])
+    same(evaluate(q), null, q.slice(0, 20));
+
+const names = ['Text Editor', 'Text Editor Plus', 'My Text', 'Visual Studio Code', 'Photos', 'Video Editor'];
+const top = q => best(q, names, n => n, 9).map(b => b[1]);
+same(top('text').slice(0, 2), ['Text Editor', 'Text Editor Plus'], 'starts with it');
+for (const q of ['vsc', 'studio', 'vis cod'])
+    same(top(q)[0], 'Visual Studio Code', q);
+same([top('zzz').length, top(' ').length, top('photos')[0]], [0, 0, 'Photos'], 'nothing and all');
+same(best('term', ['Character Map', 'Terminal'], n => n, 9).length, 1, 'loose fits give way');
+for (const [typed, name] of [['dơnloads', 'Downloads'], ['rétart', 'Restart'], ['tai lieu', 'Tài liệu'], ['tài', 'Tài liệu'], ['đia', 'Dia']])
+    same(score(typed, name) !== null, true, typed);
+same(score('ệ', 'Tai lia'), null, 'other letters');
+
+same([1920, 720, 60, -5].map(w => columns(w, 114.75, 7)), [7, 6, 1, 1], 'columns');
+const area = {x: 100, y: 50, w: 1700, h: 900};
+for (let n = 1; n < 14; n++) {
+    const sizes = Array.from({length: n}, (_, i) => [400 + 300 * (i % 4), 300 + 200 * (i % 3)]);
+    const out = arrange(sizes, area, 13, 38);
+    const inside = out.every(a => a.x >= 99.5 && a.x + a.w <= 1800.5 && a.y >= 49.5 && a.y + a.h <= 950.5);
+    const apart = out.every((a, i) => out.slice(i + 1).every(b => a.x + a.w + 12.9 <= b.x || a.y + a.h + 37.9 <= b.y));
+    const shaped = out.every((a, i) => Math.abs(a.w / a.h - sizes[i][0] / sizes[i][1]) < 0.01);
+    same([out.length, inside, apart, shaped], [n, true, true, true], `${n} windows`);
+}
+same(arrange([[200, 100]], area, 13, 38)[0].w, 200, 'never enlarged');
+same(arrange([], area, 13, 38), [], 'no windows');
+same([month(2026, 12), month(2024, 2), month(2100, 2)[1], month(2027, 1)], [[2, 31], [4, 29], 28, [5, 31]], 'months');
+
+near(factor(0, 144), 1.7, 1e-9, 'largest under the pointer');
+near(factor(144, 144), 1, 1e-9, 'ends at its reach');
+near(factor(900, 144), 1, 1e-9, 'and beyond');
+near(place(0, 144), 0, 1e-9, 'stays under the pointer');
+near(place(200, 144) - 200, place(900, 144) - 900, 1e-9, 'the rest moves as one');
+for (let d = -200; d < 200; d += 10)
+    near((place(d + 0.01, 144) - place(d, 144)) / 0.01, factor(d, 144), 0.01, `no gaps at ${d}`);
+
+near(look('dock', false, 0.5).light[0], 0.73, 1e-9, 'dock light');
+near(look('dock', true, 0).light[0], 0.94, 1e-9, 'dock at its clearest');
+near(look('menu', false, 1).own[0], 0.90, 1e-9, 'menu almost solid');
+near(look('tile', false, 0).blur, 0.4, 1e-9, 'clear tiles hardly blur');
+for (const make of ['dock', 'switcher', 'tile', 'menu', 'dialog', 'label', 'note', 'field', 'night']) {
+    for (const dark of [false, true]) {
+        const l = [0, 0.25, 0.5, 0.75, 1].map(s => look(make, dark, s).light[0]);
+        same(l.every((v, i) => !i || v < l[i - 1]), true, `${make} gets more solid`);
+    }
+}
+near(corner(35.3, 520, 300)[1], 2.68, 0.01, 'continuous corner');
+near(corner(32, 140, 64)[1], 2, 0.001, 'a capsule is round');
+
+const px = (n, f) => {
+    const out = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++)
+            out.set(f((x + 0.5) / n, (y + 0.5) / n), (y * n + x) * 4);
+    }
+    return out;
+};
+const at = (p, n, x, y) => [...p.slice((Math.floor(y * n) * n + Math.floor(x * n)) * 4, (Math.floor(y * n) * n + Math.floor(x * n)) * 4 + 4)];
+const red = [255, 0, 0, 255], none = [0, 0, 0, 0];
+const disc = tile(px(64, (x, y) => Math.hypot(x - .5, y - .5) < .5 ? red : none), 64, 100, false);
+same([at(disc, 100, .5, .5), at(disc, 100, .02, .02)[3], at(disc, 100, .5, .12).slice(0, 3).every(v => v > 230)], [red, 0, true], 'a disc gets a white tile');
+const card = tile(px(64, () => red), 64, 100, false);
+same([at(card, 100, .5, .12), at(card, 100, .11, .11)[3]], [red, 0], 'a square only loses its corners');
+const small = tile(px(64, (x, y) => Math.max(Math.abs(x - .5), Math.abs(y - .5)) < .4 ? red : none), 64, 100, false);
+same(at(small, 100, .5, .13), red, 'a square with air around it fills the tile too');
+same(tile(px(64, () => none), 64, 100, false).length, 40000, 'an empty picture');
+
+for (const [w, z] of [[18, .86], [26, 1], [17, 1]]) {
+    const s = new Spring(0, w, z);
+    s.to(1);
+    let most = 0, ms = 0;
+    while (s.step(1 / 60) && ms < 3000) {
+        most = Math.max(most, s.x);
+        ms += 1000 / 60;
+    }
+    same([s.x, ms < 1500, most < 1.05], [1, true, true], `spring ${w} ${z}`);
+}
+same(parse('M1 -2 L3.5 4 C1 2 3 4 5 6 Q1 1 2 2 Z').map(s => s.length), [3, 3, 7, 5, 1], 'path');
+print(`${passed} passed, ${failed} failed`);
+System.exit(failed ? 1 : 0);
