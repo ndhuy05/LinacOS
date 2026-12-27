@@ -2,8 +2,8 @@
 
 <p align="center">
   The look and feel of macOS for Ubuntu 26.04, with live Liquid Glass.<br>
-  It is one GNOME extension and a style for app windows. No administrator rights needed.<br>
-  <b>200 KB of code. About 57 MB of memory. No extra load at rest.</b>
+  It is one GNOME extension and a style for app windows. Only the login screen needs administrator rights.<br>
+  <b>220 KB of code. About 57 MB of memory. No extra load at rest.</b>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ the background.
 
 <table align="center">
   <tr>
-    <td align="center" valign="top" width="33%"><h3>200 KB</h3>of code, plus the font</td>
+    <td align="center" valign="top" width="33%"><h3>220 KB</h3>of code, plus the font</td>
     <td align="center" valign="top" width="33%"><h3>57 MB</h3>more memory than plain Ubuntu, 322 instead of 265 MB for the desktop</td>
     <td align="center" valign="top" width="33%"><h3>0 pictures</h3>drawn per second while nothing moves, the same as plain Ubuntu</td>
   </tr>
@@ -123,6 +123,18 @@ opening every panel it was 327 MB.</sub>
       <p><b>App switcher</b> on Alt+Tab, with one icon for each app.</p>
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/pictures/lock-screen.webp" alt="The lock screen with a large clock at the top, and a picture, a name and a password field on glass at the bottom">
+      <p><b>Lock screen</b> with the large clock. Move the pointer or start typing, and the password field
+      appears. Notifications and what is playing lie on glass under the clock.</p>
+    </td>
+    <td valign="top">
+      <img src="docs/pictures/login-screen.webp" alt="The login screen with a large clock and a list of three people">
+      <p><b>Login screen</b> with your wallpaper, the same clock and everybody who has an account. This one is
+      <a href="#login-screen">a step of its own</a>.</p>
+    </td>
+  </tr>
 </table>
 
 There is also:
@@ -132,7 +144,7 @@ There is also:
 - **Ubuntu's own menus and questions** on glass, such as the one before you power off.
 - **Light and dark**, following Ubuntu, and more than one screen.
 
-<sub>The pictures show a test computer with a made-up network, song and notifications.</sub>
+<sub>The pictures show a test computer with a made-up network, song, people and notifications.</sub>
 
 ## Install
 
@@ -147,6 +159,20 @@ cd LinacOS
 
 Then log out and in again. The installer changes only your own account and writes down your settings
 first. To update, run `git pull` and `./install.sh` again.
+
+### Login screen
+
+The login screen belongs to the whole computer, so it needs your password:
+
+```sh
+sudo ./login-screen.sh
+```
+
+You see it the next time you start the computer. It uses a copy of your wallpaper. Run the command again
+after you change your wallpaper or update LinacOS.
+
+Ubuntu still checks the password; LinacOS only changes how the screen looks. If that look fails to load,
+you get Ubuntu's own login screen.
 
 ## Keys
 
@@ -168,6 +194,8 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 - **For good:** run `./uninstall.sh`. It puts back every setting that the installer changed.
 - **If the desktop does not come up:** press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>, log in, and run
   `gnome-extensions disable linacos@ndhuy05`.
+- **The login screen:** run `sudo ./login-screen.sh --remove`. You can also do that after
+  <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>, from the LinacOS folder.
 
 ## Limits
 
@@ -180,7 +208,9 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 - Firefox, apps from the App Center and apps such as VS Code draw their own windows, so they keep their look.
 - The right-click menu of the desktop icons is a window of Ubuntu's own and has no glass.
 - Windows cannot be dragged to another desktop in Mission Control, nor apps from Apps to the Dock.
-- The login and lock screens stay as they are.
+- The login screen can only copy a wallpaper that is one picture. One that changes with the time of day
+  gives a plain colour there.
+- The screen that asks for the password of an encrypted disk comes before GNOME and stays as it is.
 
 ## Tests
 
