@@ -156,6 +156,7 @@ export class Banners {
         this.was = tray.bannerAlignment;
         tray.bannerAlignment = Clutter.ActorAlign.END;
         this.bin = tray._bannerBin;
+        this.bin.add_style_class_name('linacos-banners');
         this.worn = new Map();
         this.id = this.bin.connect('child-added', (_, banner) => {
             if (!(banner instanceof NotificationMessage))
@@ -184,6 +185,7 @@ export class Banners {
 
     destroy() {
         this.bin.disconnect(this.id);
+        this.bin.remove_style_class_name('linacos-banners');
         this.worn.forEach((undress, banner) => {
             undress();
             banner._header.show();

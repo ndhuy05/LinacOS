@@ -21,12 +21,21 @@ import {Switcher} from './parts/switcher.js';
 
 export default class LinacOS extends Extension {
     enable() {
+        this.on = true;
         env.start(this);
         startGlass();
         try {
             this.popups = new Popups();
+            // Before the lock screen hears of it, which wears the bar that the desktop takes off.
+            this.mode = Main.sessionMode.connect('updated', () => {
+                try {
+                    this.#turn();
+                } catch (e) {
+                    console.error(e);
+                    this.disable();
+                }
+            });
             this.lock = new Lock();
-            this.mode = Main.sessionMode.connect('updated', () => this.#turn());
             this.#turn();
         } catch (e) {
             // GNOME does not clean up after a failed start, and half a shell is worse than none.
@@ -64,16 +73,25 @@ export default class LinacOS extends Extension {
         this.running = false;
         closeSheet(0);
         for (const part of ['swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'gnome']) {
-            this[part]?.destroy();
+            this.#end(() => this[part]?.destroy());
             this[part] = null;
         }
-        stopFinder();
-        stopTimers();
-        stopTyping();
-        stopApps();
+        [stopFinder, stopTimers, stopTyping, stopApps].forEach(stop => this.#end(stop));
+    }
+
+    // One part that fails must not keep the others alive on the lock screen.
+    #end(stop) {
+        try {
+            stop();
+        } catch (e) {
+            console.error(e);
+        }
     }
 
     disable() {
+        if (!this.on)
+            return;
+        this.on = false;
         if (this.mode)
             Main.sessionMode.disconnect(this.mode);
         this.mode = 0;

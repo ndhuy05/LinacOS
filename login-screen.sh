@@ -28,11 +28,14 @@ if [ "$version" != 50 ] || [ ! -d /usr/share/gdm/dconf ]; then
     exit 1
 fi
 
+them() {
+    runuser -u "$SUDO_USER" -- "$@"
+}
 # sudo hides which desktop this is, and with it Ubuntu's own wallpaper.
 theirs() {
-    runuser -u "$SUDO_USER" -- env HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)" \
+    them env HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)" \
         XDG_RUNTIME_DIR="/run/user/$(id -u "$SUDO_USER")" XDG_CURRENT_DESKTOP=ubuntu:GNOME \
-        gsettings get "$1" "$2" 2>/dev/null | tr -d "'"
+        gsettings get "$1" "$2" 2>/dev/null | sed "s/^['\"]//; s/['\"]\$//"
 }
 
 umask 022
@@ -51,8 +54,8 @@ picture=$(theirs org.gnome.desktop.background $key)
 picture=${picture#file://}
 picture=$(printf '%b' "${picture//%/\\x}")
 wallpaper=
-if [ -f "$picture" ] && [ "${picture##*.}" != xml ]; then
-    install -m 644 "$picture" "$share/linacos/wallpaper"
+# Read as that person, so that nothing only root may see ends up where everybody can.
+if [ "${picture##*.}" != xml ] && them test -f "$picture" && them cat -- "$picture" > "$share/linacos/wallpaper"; then
     wallpaper=file://$share/linacos/wallpaper
 else
     echo "Your wallpaper is not a single picture, so the login screen gets a plain colour."

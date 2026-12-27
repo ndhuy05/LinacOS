@@ -30,14 +30,17 @@ export class Popups {
         });
         this.unwatch = env.watch(() => this.color());
         this.mode = Main.sessionMode.connect('updated', () => {
-            this.dressed.forEach(d => d.undress());
+            const was = [...this.dressed.values()];
+            was.forEach(d => d.undress());
             this.dressed.clear();
             this.color();
+            // A question may have been open all the while.
+            was.forEach(d => d.again?.());
         });
         this.color();
     }
 
-    keep(actor, glass) {
+    keep(actor, glass, again) {
         // What both lie in may go first and take the glass along.
         let there = true;
         glass.connect('destroy', () => (there = false));
@@ -46,7 +49,7 @@ export class Popups {
             if (there)
                 glass.destroy();
         });
-        this.dressed.set(actor, {glass, undress() {
+        this.dressed.set(actor, {glass, again, undress() {
             actor.disconnect(id);
             if (there)
                 glass.destroy();
@@ -69,7 +72,7 @@ export class Popups {
         const {_dialog: actor} = layout;
         if (this.dressed.has(actor))
             return;
-        this.keep(actor, glassUnder(actor, layout, this.locked ? 'night' : 'dialog', 26.5));
+        this.keep(actor, glassUnder(actor, layout, this.locked ? 'night' : 'dialog', 26.5), () => this.dialog(layout));
     };
 
     get locked() {

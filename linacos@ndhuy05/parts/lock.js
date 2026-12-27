@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {LoginDialog} from 'resource:///org/gnome/shell/gdm/loginDialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -52,11 +53,22 @@ const Places = GObject.registerClass(class LinacPlaces extends Clutter.LayoutMan
     }
 });
 
+// How much of the screen the keyboard on it takes, in pixels.
+function keyboard() {
+    const {keyboardBox, keyboardMonitor, primaryMonitor} = Main.layoutManager;
+    return Main.keyboard.visible && keyboardMonitor === primaryMonitor ? keyboardBox.height : 0;
+}
+
 // What both screens share: the date and the time, and the glass under the pieces of `root`.
 class Screen {
     constructor(dialog, root) {
         this.dialog = dialog;
         this.root = root;
+        this.glass = [];
+    }
+
+    dress() {
+        const {dialog, root} = this;
         root.add_style_class_name('linacos-lock');
         this.glass = ['field', 'other'].map(() => new Glass([], 'label'));
         this.face = new Clutter.Actor();
@@ -65,15 +77,20 @@ class Screen {
         this.ticks = this.clock.connect('notify::clock', () => this.draw());
         this.unwatch = env.watch(() => this.draw());
         Main.layoutManager.connectObject('monitors-changed', () => this.draw(), this);
+        Main.keyboard.connectObject('visibility-changed', () => {
+            this.draw();
+            root.queue_relayout();
+        }, this);
         this.gone = dialog.connect('destroy', () => this.stop());
     }
 
     draw() {
         this.face.destroy_all_children();
+        this.hint = null;
         const m = Main.layoutManager.primaryMonitor;
         if (!m)
             return;
-        const [w, h] = [m.width / env.unit, m.height / env.unit];
+        const [w, h] = [m.width / env.unit, (m.height - keyboard()) / env.unit];
         const all = box(this.face, rect(0, 0, w, h), {style_class: 'linacos linacos-face'});
         const now = GLib.DateTime.new_now_local();
         text(all, now.format('%a %b %-e'), rect(0, 82, w, 40), 27, SEMI, [255, 255, 255, 0.9], 'center');
@@ -84,6 +101,15 @@ class Screen {
     person() {
     }
 
+    // An error may not leave half a screen, so `failed` hears of it.
+    lay(w, h) {
+        try {
+            this.place(w, h - keyboard());
+        } catch (e) {
+            this.failed(e);
+        }
+    }
+
     /** Puts everything in its place on a screen of `w` by `h` pixels. */
     place(w, h) {
         this.face.allocate(area(0, 0, w, h));
@@ -91,14 +117,16 @@ class Screen {
     }
 
     // Centred, with the picture of the person where it always is, unless there is much to say below it.
-    placePrompt(actor, w, h) {
+    placePrompt(actor, w, h, opacity) {
         const [, , pw, ph] = actor.get_preferred_size();
         actor.allocate(area((w - pw) / 2, Math.min(h - UP * env.unit, h - ph - 8 * env.unit), pw, ph));
         const entry = this.dialog._authPrompt?._entry;
-        if (entry?.visible && this.dialog._authPrompt.visible)
+        if (entry?.visible && this.dialog._authPrompt.visible) {
             this.field(within(entry, this.root));
-        else
+            this.fade(opacity);
+        } else {
             this.ready(w, h);
+        }
         if (entry && entry !== this.entry) {
             this.shake?.unbind();
             this.shake = entry.bind_property('translation-x', this.glass[0], 'translation-x', GObject.BindingFlags.SYNC_CREATE);
@@ -131,20 +159,20 @@ class Screen {
     }
 
     stop() {
-        if (!this.unwatch)
-            return;
-        this.clock.disconnect(this.ticks);
-        this.clock.run_dispose();
-        this.unwatch();
-        this.unwatch = null;
+        this.unwatch?.();
+        this.clock?.disconnect(this.ticks);
+        this.clock?.run_dispose();
+        this.unwatch = this.clock = null;
         Main.layoutManager.disconnectObject(this);
+        Main.keyboard.disconnectObject(this);
     }
 
     undress() {
         this.stop();
-        this.dialog.disconnect(this.gone);
+        if (this.gone)
+            this.dialog.disconnect(this.gone);
         this.root.remove_style_class_name('linacos-lock');
-        [...this.glass, this.face].forEach(a => a.destroy());
+        [...this.glass, this.face].forEach(a => a?.destroy());
         this.dialog.queue_relayout();
     }
 }
@@ -153,11 +181,15 @@ class LockScreen extends Screen {
     constructor(dialog) {
         super(dialog, dialog._stack.get_parent());
         this.layout = this.root.layout_manager;
-        this.root.layout_manager = new Places((w, h) => this.place(w, h));
+    }
+
+    dress() {
+        super.dress();
+        const {dialog} = this;
+        this.root.layout_manager = new Places((w, h) => this.lay(w, h));
         dialog._user.connectObject('notify::is-loaded', () => this.draw(), 'changed', () => this.draw(), this);
         dialog._updateBackgroundEffects();
         this.draw();
-        dialog._setTransitionProgress(dialog._adjustment.value);
     }
 
     person(all, w, h) {
@@ -178,14 +210,14 @@ class LockScreen extends Screen {
         other.set({reactive: p > 0, can_focus: p > 0});
         // The person is there already.
         this.dialog._authPrompt?._userWell.set_opacity(0);
-        this.hint.opacity = 255 * (1 - p);
+        this.hint?.set_opacity(255 * (1 - p));
         this.fade(this.dialog._authPrompt?._entry.visible ? 255 * p : 0);
     }
 
     place(w, h) {
         super.place(w, h);
         const {_stack: stack, _notificationsBox: notes, _menuButtons: buttons} = this.dialog, u = env.unit;
-        this.placePrompt(stack, w, h);
+        this.placePrompt(stack, w, h, 255 * this.dialog._adjustment.value);
         const [, , nw, nh] = notes.get_preferred_size();
         const most = h - (UNDER_CLOCK + UP + 20) * u;
         notes.allocate(area((w - nw) / 2, UNDER_CLOCK * u, nw, Math.max(Math.min(nh, most), 0)));
@@ -195,8 +227,8 @@ class LockScreen extends Screen {
     }
 
     undress() {
-        this.dialog._user.disconnectObject(this);
         this.root.layout_manager = this.layout;
+        this.dialog._authPrompt?._userWell.set_opacity(255);
         super.undress();
     }
 
@@ -210,6 +242,11 @@ class LoginScreen extends Screen {
     constructor(dialog) {
         super(dialog, dialog);
         this.logo = dialog._logoBin.visible;
+    }
+
+    dress() {
+        super.dress();
+        const {dialog} = this;
         dialog._logoBin.hide();
         dialog._authPrompt.connectObject('notify::opacity', () => this.fade(dialog._authPrompt.opacity), this);
         this.draw();
@@ -220,12 +257,10 @@ class LoginScreen extends Screen {
         super.place(w, h);
         const {_authPrompt: prompt, _userSelectionBox: users, _notListedButton: more, _bannerView: banner} = this.dialog;
         const u = env.unit;
-        if (prompt.visible) {
-            this.placePrompt(prompt, w, h);
-            this.fade(prompt._entry.visible ? prompt.opacity : 0);
-        } else {
+        if (prompt.visible)
+            this.placePrompt(prompt, w, h, prompt.opacity);
+        else
             this.ready(w, h);
-        }
         let top = h - UP * u;
         if (users.visible) {
             const [, , uw, uh] = users.get_preferred_size();
@@ -260,11 +295,13 @@ export class Lock {
             });
         }
         this.ways.overrideMethod(UnlockDialog.prototype, '_setTransitionProgress', was => function (p) {
-            const screen = self.screens.get(this);
-            if (screen)
-                screen.progress(p);
-            else
-                was.call(this, p);
+            try {
+                if (self.screens.has(this))
+                    return self.screens.get(this).progress(p);
+            } catch (e) {
+                self.leave(this, e);
+            }
+            was.call(this, p);
         });
         this.ways.overrideMethod(UnlockDialog.prototype, '_updateBackgroundEffects', was => function () {
             was.call(this);
@@ -273,7 +310,7 @@ export class Lock {
         });
         this.ways.overrideMethod(LoginDialog.prototype, 'vfunc_allocate', was => function (b) {
             was.call(this, b);
-            self.screens.get(this)?.place(...b.get_size());
+            self.screens.get(this)?.lay(...b.get_size());
         });
         // At the login screen GNOME is quicker than its extensions.
         if (Main.screenShield?._dialog)
@@ -286,15 +323,36 @@ export class Lock {
         if (this.screens.has(dialog))
             return;
         try {
-            const screen = {progress() {}, place() {}};
+            const screen = dialog instanceof UnlockDialog ? new LockScreen(dialog) : new LoginScreen(dialog);
+            // Nothing can be taken away while it is being laid out.
+            screen.failed = e => global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                this.leave(dialog, e);
+                return GLib.SOURCE_REMOVE;
+            });
             this.screens.set(dialog, screen);
-            this.screens.set(dialog, dialog instanceof UnlockDialog ? new LockScreen(dialog) : new LoginScreen(dialog));
             dialog.connectObject('destroy', () => this.screens.delete(dialog), this);
+            screen.dress();
         } catch (e) {
-            // Nobody may be kept out of their computer by its looks.
-            this.screens.delete(dialog);
-            console.error(e, 'LinacOS leaves this screen to GNOME');
+            this.leave(dialog, e);
         }
+    }
+
+    // Gives a screen back to GNOME. Nobody may be kept out of their computer by its looks.
+    leave(dialog, error) {
+        if (error)
+            console.error(error, 'LinacOS leaves this screen to GNOME');
+        const screen = this.screens.get(dialog);
+        if (!screen)
+            return;
+        this.screens.delete(dialog);
+        dialog.disconnectObject(this);
+        try {
+            screen.undress();
+        } catch (e) {
+            console.error(e);
+        }
+        dialog._updateBackgroundEffects?.();
+        dialog._setTransitionProgress?.(dialog._adjustment.value);
     }
 
     // The bar above these screens has no clock, because there is a large one below it.
@@ -309,14 +367,8 @@ export class Lock {
 
     destroy() {
         Main.sessionMode.disconnect(this.mode);
+        [...this.screens.keys()].forEach(dialog => this.leave(dialog));
         this.ways.clear();
-        for (const [dialog, screen] of this.screens) {
-            dialog.disconnectObject(this);
-            screen.undress();
-            dialog._updateBackgroundEffects?.();
-            dialog._setTransitionProgress?.(dialog._adjustment.value);
-        }
-        this.screens.clear();
         Main.panel.remove_style_class_name('linacos-bar');
         if (Main.sessionMode.isGreeter)
             Main.panel.statusArea.dateMenu?.container.show();
