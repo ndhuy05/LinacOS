@@ -3,7 +3,7 @@
 <p align="center">
   The look and feel of macOS for Ubuntu 26.04, with live Liquid Glass.<br>
   It is one GNOME extension and a style for app windows. Only the login screen needs administrator rights.<br>
-  <b>220 KB of code. About 57 MB of memory. No extra load at rest.</b>
+  <b>220 KB of code. About 10 MB more memory. No extra load at rest.</b>
 </p>
 
 <p align="center">
@@ -43,13 +43,13 @@ the background.
 <table align="center">
   <tr>
     <td align="center" valign="top" width="33%"><h3>220 KB</h3>of code, plus the font</td>
-    <td align="center" valign="top" width="33%"><h3>57 MB</h3>more memory than plain Ubuntu, 322 instead of 265 MB for the desktop</td>
+    <td align="center" valign="top" width="33%"><h3>10 MB</h3>more memory than plain Ubuntu, 322 instead of 312 MB for the desktop</td>
     <td align="center" valign="top" width="33%"><h3>0 pictures</h3>drawn per second while nothing moves, the same as plain Ubuntu</td>
   </tr>
 </table>
 
-<sub>Measured in December 2026 on Ubuntu 26.04 with GNOME 50.1 in a virtual machine, three times each. After
-opening every panel it was 327 MB.</sub>
+<sub>Measured in December 2026 on Ubuntu 26.04 with GNOME 50.1 in a virtual machine, six times each. Plain
+Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every panel.</sub>
 
 ## What you get
 
