@@ -68,8 +68,9 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
         <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/dock-dark.webp">
         <img src="docs/pictures/dock-light.webp" alt="The Dock with icons that grow under the pointer and the name Calculator above one">
       </picture>
-      <p><b>Dock.</b> Icons grow under the pointer and hop while an app starts. Drag them to reorder, or
-      pull one out to remove it. It can hide by itself.</p>
+      <p><b>Dock.</b> Icons grow under the pointer and hop while an app starts. Click the
+      app in front to hide it, and again to bring it back. Drag icons to reorder, or pull one out to
+      remove it. The Dock can hide by itself.</p>
     </td>
   </tr>
   <tr>

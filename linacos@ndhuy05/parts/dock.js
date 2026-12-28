@@ -15,6 +15,7 @@ import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {factor, place} from '../lib/lens.js';
 import {Mover} from '../lib/mover.js';
+import {openSheet} from '../lib/sheet.js';
 import {ownIcon} from '../lib/signs.js';
 import {Spring} from '../lib/spring.js';
 import {now, windowsOf} from '../lib/windows.js';
@@ -71,6 +72,7 @@ export class Dock {
             [favorites, favorites.connect('changed', again)], [system(), system().connect('app-state-changed', again)],
             [system(), system().connect('installed-changed', again)], [tracker, tracker.connect('tracked-windows-changed', again)],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.build())],
+            [global.window_manager, global.window_manager.connect('minimize', (_, actor) => this.shrink(actor))],
         ];
         this.unwatch = env.watch(() => this.build());
         this.build();
@@ -193,6 +195,16 @@ export class Dock {
             for (const w of i.app ? windowsOf(i.app) : [])
                 w.set_icon_geometry(r1);
         }
+    }
+
+    /** GNOME fades a window long before it is at its icon. This keeps it solid on the way. */
+    shrink(actor) {
+        // A window that fills the screen only fades.
+        if (!actor.get_transition('scale-x'))
+            return;
+        const {EASE_IN_QUINT, EASE_IN_OUT_CUBIC} = Clutter.AnimationMode;
+        for (const name of ['x', 'y', 'scale-x', 'scale-y', 'opacity'])
+            actor.get_transition(name)?.set_progress_mode(name === 'opacity' ? EASE_IN_QUINT : EASE_IN_OUT_CUBIC);
     }
 
     step(dt) {
@@ -411,13 +423,18 @@ export class Dock {
     }
 
     start(item, fresh) {
-        const {app} = item;
-        if (!windowsOf(app).length)
+        const {app} = item, own = windowsOf(app), shown = own.filter(w => !w.minimized && w.can_minimize());
+        if (!own.length)
             this.bounce(app);
-        if (fresh && app.can_open_new_window())
+        if (fresh && app.can_open_new_window()) {
             app.open_new_window(-1);
-        else
+        } else if (!fresh && shown.length && !openSheet() && Shell.WindowTracker.get_default().focus_app === app) {
+            shown.forEach(w => w.minimize());
+        } else {
+            if (!shown.length)
+                own.forEach(w => w.unminimize());
             app.activate();
+        }
     }
 
     /** Has the icon of a program hop until it has a window. */
