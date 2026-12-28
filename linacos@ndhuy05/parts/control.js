@@ -233,10 +233,13 @@ export class Level {
             this.root = new St.Widget({name: 'linacos-level', style_class: 'linacos'});
             this.root.add_child(new Glass([{make: 'tile', ...rect(0, 0, 292, 64), r: 25}], 'tile'));
             this.body = box(this.root, rect(0, 0, 292, 64));
-            put(this.root, rect((m.x + m.width) / u - 306, m.y / u + 40, 292, 64));
             Main.layoutManager.addTopChrome(this.root);
             this.root.opacity = 0;
         }
+        // Below a notification, which comes to the same corner.
+        const {_banner: note, _bannerBin: bin} = Main.messageTray;
+        const top = note ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
+        put(this.root, rect((m.x + m.width) / u - 306, Math.max(m.y / u + 40, top / u + 8), 292, 64));
         this.body.destroy_all_children();
         const dim = inks('tile').dim;
         text(this.body, name, rect(16, 9.5, 260, 17), 12.5, SEMI, WHITE);
