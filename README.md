@@ -3,7 +3,7 @@
 <p align="center">
   The look and feel of macOS for Ubuntu 26.04, with live Liquid Glass.<br>
   It is one GNOME extension and a style for app windows. Only the login screen needs administrator rights.<br>
-  <b>220 KB of code. About 10 MB more memory. No extra load at rest.</b>
+  <b>260 KB of code. About 10 MB more memory. No extra load at rest.</b>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/pictures/desk.webp" width="100%" alt="The desktop with a menu bar, a Files window with three coloured buttons, a calculator, Control Center on glass and the Dock, on a picture of northern lights.">
+  <img src="docs/pictures/desk.webp" width="100%" alt="The desktop with a menu bar, a Files window with a frosted side list and three coloured buttons, a calculator and the Dock with icons that grow, on a picture of northern lights.">
 </p>
 
 ## Liquid Glass
@@ -42,7 +42,7 @@ the background.
 
 <table align="center">
   <tr>
-    <td align="center" valign="top" width="33%"><h3>220 KB</h3>of code, plus the font</td>
+    <td align="center" valign="top" width="33%"><h3>260 KB</h3>of code, plus the font</td>
     <td align="center" valign="top" width="33%"><h3>10 MB</h3>more memory than plain Ubuntu, 322 instead of 312 MB for the desktop</td>
     <td align="center" valign="top" width="33%"><h3>0 pictures</h3>drawn per second while nothing moves, the same as plain Ubuntu</td>
   </tr>
@@ -58,10 +58,10 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/windows-dark.webp">
-        <img src="docs/pictures/windows-light.webp" alt="A Files window with red, yellow and green buttons at the left, round toolbar buttons and a floating side list">
+        <img src="docs/pictures/windows-light.webp" alt="A Files window with yellow, green and red buttons, round toolbar buttons and a floating side list">
       </picture>
-      <p><b>App windows</b> with the three coloured buttons at the left, round toolbar buttons, a floating
-      side list and blue folders. Apps made with GTK 3 or GTK 4 get this, which are most of Ubuntu's own.</p>
+      <p><b>App windows</b> with the three coloured buttons at the right, round toolbar buttons, a floating
+      side list of frosted glass and blue folders. Apps made with GTK 3 or GTK 4 get this, which are most of Ubuntu's own.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -76,7 +76,7 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
     <td valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/spotlight-dark.webp">
-        <img src="docs/pictures/spotlight-light.webp" alt="Spotlight with results for cal: Calendar, Calculator, a settings page and a web search">
+        <img src="docs/pictures/spotlight-light.webp" alt="Spotlight with results for cal: Calculator, a settings page and a web search">
       </picture>
       <p><b>Spotlight</b> finds apps, files, settings and commands. It also calculates and searches the web.</p>
     </td>
@@ -168,8 +168,8 @@ The login screen belongs to the whole computer, so it needs your password:
 sudo ./login-screen.sh
 ```
 
-You see it the next time you start the computer. It uses a copy of your wallpaper. Run the command again
-after you change your wallpaper or update LinacOS.
+You see it the next time you start the computer. It uses a copy of your wallpaper and of the scale
+of your screens. That scale also counts for other people on this computer who never chose one. Run the command again after you change one of them or update LinacOS.
 
 Ubuntu still checks the password; LinacOS only changes how the screen looks. If that look fails to load,
 you get Ubuntu's own login screen.
@@ -206,6 +206,11 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 - The menus of an app are the same for every app. They send the usual shortcuts, because apps on Ubuntu do
   not share their own menus.
 - Firefox, apps from the App Center and apps such as VS Code draw their own windows, so they keep their look.
+- The text size of Ubuntu changes apps but not LinacOS. If everything looks small, choose a larger scale in
+  Settings, Displays instead.
+- Windows that lie hidden behind an app are still drawn, because the glass needs them. That costs some work
+  for the graphics card.
+- Turn LinacOS off without uninstalling it, and side lists stay see-through but lose their blur.
 - The right-click menu of the desktop icons is a window of Ubuntu's own and has no glass.
 - Windows cannot be dragged to another desktop in Mission Control, nor apps from Apps to the Dock.
 - The login screen can only copy a wallpaper that is one picture. One that changes with the time of day
