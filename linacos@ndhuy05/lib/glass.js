@@ -184,7 +184,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             const l = look(p.make, env.dark, env.solid);
             const [radius, power] = p.round ? [p.r, 2] : corner(p.r, p.w, p.h);
             draw('glass', grow(p, 1.5 + l.tail), {
-                box: pixels(p), radius: radius * unit, power, light: l.light, own: l.own, dark: l.dark,
+                box: pixels(p), radius: radius * unit, power, light: l.light, own: l.own, dark: l.dark, most: l.most,
                 shine: l.shine, glow: l.glow, colour: l.colour, blur: l.blur * unit, tail: l.tail * unit,
             });
         }

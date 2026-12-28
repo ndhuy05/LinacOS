@@ -10,6 +10,7 @@ uniform float power;
 uniform vec2 light;
 uniform vec2 own;
 uniform vec2 dark;
+uniform float most;
 uniform float shine;
 uniform float glow;
 uniform float colour;
@@ -69,6 +70,11 @@ vec3 soft(vec2 at, float wide) {
     float down = clamp((p.y - box.y) / box.w, 0.0, 1.0);
     float grey = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(light.x, light.y, down) * (grey + colour * (c - grey)) + mix(own.x, own.y, down);
+    // Never brighter than this, or white words are lost over a white window.
+    grey = dot(c, vec3(0.299, 0.587, 0.114));
+    float knee = 0.7 * most;
+    if (grey > knee)
+        c *= (knee + (most - knee) * (1.0 - exp((knee - grey) / (most - knee)))) / grey;
     // Light catches where the edge faces up or down: a soft glow, and a line one point wide.
     float up = out_.y * out_.y;
     c += up * (glow * exp(-max(d, 0.0) / (2.0 * unit)) + shine * clamp(d + 0.5, 0.0, 1.0) * clamp(unit - d + 0.5, 0.0, 1.0));

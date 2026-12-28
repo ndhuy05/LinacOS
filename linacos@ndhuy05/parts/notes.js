@@ -149,6 +149,17 @@ export function openNotes(shell) {
     return sheet.open(200, 8);
 }
 
+/** The picture of a note, cut to fill its place. An St.Icon would shrink a wide one to a stripe. */
+function picture(content) {
+    const [, w, h] = content.get_preferred_size(), u = env.unit;
+    const tall = 40 * u, wide = tall * Math.min(Math.max(w / h, 1), 1.6), by = Math.max(wide / w, tall / h);
+    const place = new St.Widget({width: wide, height: tall, clip_to_allocation: true, y_align: Clutter.ActorAlign.CENTER});
+    place.add_child(new Clutter.Actor({content, width: w * by, height: h * by, x: (wide - w * by) / 2, y: (tall - h * by) / 2}));
+    // Its edge, or a dark picture is lost on dark glass.
+    place.add_child(new St.Widget({width: wide, height: tall, style: 'border: 1px solid rgba(128, 128, 128, 0.45);'}));
+    return place;
+}
+
 /** GNOME drops new notes in itself. They come at the right, on glass. */
 export class Banners {
     constructor() {
@@ -158,17 +169,33 @@ export class Banners {
         this.bin = tray._bannerBin;
         this.bin.add_style_class_name('linacos-banners');
         this.worn = new Map();
-        this.id = this.bin.connect('child-added', (_, banner) => {
+        const dress = banner => {
             if (!(banner instanceof NotificationMessage))
                 return;
-            let glass = glassUnder(banner, this.bin, 'note', 19.5);
+            // Late, or it loses the margins of the banner when that one opens under the pointer.
+            let glass = glassUnder(banner, this.bin, 'note', 19.5, true);
             glass.connect('destroy', () => (glass = null));
             // As on a Mac: the icon, the title and the words, and a cross once the pointer is there.
             banner._header.hide();
-            banner._icon.gicon ??= banner.notification.source.icon;
-            banner._icon.show();
+            let shot = null;
+            const paint = () => {
+                shot?.destroy();
+                banner._icon.gicon ??= banner.notification?.source.icon;
+                const {gicon} = banner._icon;
+                shot = gicon instanceof St.ImageContent ? picture(gicon) : null;
+                banner._icon.visible = !shot;
+                if (shot)
+                    banner._icon.get_parent().insert_child_below(shot, banner._icon);
+            };
+            paint();
+            // A player puts the next song into the same note.
+            const drawn = banner.connect('notify::icon', paint);
+            // Long words get their other lines at once, not only under the pointer.
+            banner._bodyBin.layout_manager.expansion = 1;
+            // A button is as wide as its words.
+            banner._buttonBox?.set({x_align: Clutter.ActorAlign.END});
             const corner = new St.Widget({style_class: 'linacos', opacity: 0});
-            corner.add_constraint(new Clutter.BindConstraint({source: banner, coordinate: Clutter.BindCoordinate.POSITION}));
+            corner.add_constraint(new Clutter.BindConstraint({source: glass,coordinate: Clutter.BindCoordinate.POSITION}));
             this.bin.add_child(corner);
             cross(corner, 3, 3, 'Clear', () => banner.close());
             const hover = this.bin.connect('notify::hover', () => (corner.opacity = this.bin.hover ? 255 : 0));
@@ -176,11 +203,16 @@ export class Banners {
             this.worn.set(banner, () => {
                 this.worn.delete(banner);
                 banner.disconnect(gone);
+                banner.disconnect(drawn);
                 this.bin.disconnect(hover);
                 glass?.destroy();
                 corner.destroy();
+                shot?.destroy();
             });
-        });
+        };
+        this.id = this.bin.connect('child-added', (_, banner) => dress(banner));
+        // One may be there already, such as after the lock screen.
+        this.bin.get_children().forEach(dress);
     }
 
     destroy() {
@@ -189,6 +221,9 @@ export class Banners {
         this.worn.forEach((undress, banner) => {
             undress();
             banner._header.show();
+            banner.icon = banner.notification?.gicon ?? null;
+            banner._bodyBin.layout_manager.expansion = banner.expanded ? 1 : 0;
+            banner._buttonBox?.set({x_align: Clutter.ActorAlign.FILL});
         });
         Main.messageTray.bannerAlignment = this.was;
     }

@@ -11,14 +11,14 @@
 .linacos-light .linacos-banners .notification-banner, .linacos-light .linacos-banners .notification-banner StLabel { color: rgba(0, 0, 0, 0.9); }
 .linacos-dark .linacos-banners .notification-banner, .linacos-dark .linacos-banners .notification-banner StLabel { color: rgba(255, 255, 255, 0.9); }
 .linacos-banners .notification-banner .message-box { padding: 11px 16px 11px 13px; margin: 0; spacing: 12px; }
-.linacos-banners .notification-banner .message-icon { icon-size: 32px; margin: 2px 0; padding: 0; border-radius: 7px; background-color: transparent; }
+.linacos-banners .notification-banner .message-box .message-icon, .linacos-banners .notification-banner .message-box .message-icon.message-themed-icon { icon-size: 32px; min-width: 32px; min-height: 32px; margin: 2px 0; padding: 0; border-radius: 7px; background-color: transparent; }
 .linacos-banners .notification-banner .message-content { spacing: 1px; padding: 0; }
 .linacos-banners .notification-banner .message-title { font-size: 12.5px; font-weight: 600; }
 .linacos-banners .notification-banner .message-body { font-size: 12.5px; font-weight: 440; }
 .linacos-banners .notification-banner .notification-buttons-bin { padding: 0 12px 12px; spacing: 8px; }
-.linacos-banners .notification-banner .notification-button { min-height: 26px; padding: 0 12px; border-radius: 13px; border: none; font-size: 12.5px; font-weight: 520; }
-.linacos-light .linacos-banners .notification-banner .notification-button { background-color: rgba(0, 0, 0, 0.1); }
-.linacos-dark .linacos-banners .notification-banner .notification-button { background-color: rgba(255, 255, 255, 0.14); }
+.linacos-banners .notification-banner .notification-button { min-height: 24px; padding: 0 13px; border-radius: 12px; border: none; font-size: 12.5px; font-weight: 520; }
+.linacos-light .linacos-banners .notification-banner .notification-button { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.9); }
+.linacos-dark .linacos-banners .notification-banner .notification-button { background-color: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.9); }
 
 .linacos .linacos-field, .linacos .linacos-field:focus, .linacos .linacos-field:hover { background-color: transparent; border: none; box-shadow: none; padding: 0; font-size: 22px; font-weight: 440; color: white; caret-color: white; caret-size: 2px; selection-background-color: #007aff; selected-color: white; }
 
@@ -36,6 +36,8 @@
 .linacos-light .modal-dialog, .linacos-light .modal-dialog StLabel { color: rgba(0, 0, 0, 0.9); }
 .linacos-dark .modal-dialog, .linacos-dark .modal-dialog StLabel { color: rgba(255, 255, 255, 0.9); }
 .linacos-on .modal-dialog-button { border-radius: 14px; min-height: 28px; padding: 0 14px; font-size: 13px; font-weight: 520; }
+.linacos-light .modal-dialog-button { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.9); }
+.linacos-light .modal-dialog-button:hover, .linacos-light .modal-dialog-button:active { background-color: rgba(0, 0, 0, 0.17); }
 .linacos-on .modal-dialog-button:default { background-color: #007aff; color: white; box-shadow: none; border: none; }
 
 .linacos-face StLabel { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.22); }

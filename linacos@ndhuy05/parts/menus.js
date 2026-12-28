@@ -26,7 +26,7 @@ const high = row => row.line ? LINE_ROW : ROW;
  * `step(by)` goes to the menu beside it.
  */
 export function openMenu(rows, {x, y, above = false, step, over, outside, closed}) {
-    rows = rows.filter((row, i) => row && !(row.line && (i === 0 || i === rows.length - 1 || rows[i - 1]?.line)));
+    rows = rows.filter(Boolean).filter((row, i, all) => !row.line || all[i + 1] && !all[i + 1].line && all.slice(0, i).some(r => !r.line));
     const ink = inks('menu');
     const ticks = rows.some(row => row.check);
     const left = row => row.icon ? 41.5 : ticks ? 28 : 16;

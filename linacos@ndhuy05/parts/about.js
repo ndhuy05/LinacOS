@@ -28,9 +28,9 @@ export function openAbout(shell) {
         outside: (x, y) => shell.bar.outside(x, y),
     });
     const {body} = sheet;
-    [hex(0xff5f57), ink.faint, ink.faint].forEach((c, i) => fill(body, rect(14 + 23 * i, 14, 14, 14), 7, c));
-    const close = press(body, rect(12, 12, 18, 18), 9, 'Close', () => sheet.close());
-    const x = sign(body, 'cross', 21, 21, [0, 0, 0, 0.6], undefined, 0.8);
+    [hex(0xff5f57), ink.faint, ink.faint].forEach((c, i) => fill(body, rect(WIDE - 28 - 23 * i, 14, 14, 14), 7, c));
+    const close = press(body, rect(WIDE - 30, 12, 18, 18), 9, 'Close', () => sheet.close());
+    const x = sign(body, 'cross', WIDE - 21, 21, [0, 0, 0, 0.6], undefined, 0.8);
     x.hide();
     close.connect('notify::hover', () => (x.visible = close.hover));
     icon(body, 'start-here-symbolic', rect((WIDE - 84) / 2, 34, 84, 84), ink.text);

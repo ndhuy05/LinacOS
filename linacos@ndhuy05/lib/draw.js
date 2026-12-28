@@ -33,7 +33,7 @@ export function put(actor, r, parent = null) {
 }
 
 // Letters that start between two pixels are blurred.
-const whole = r => ({...r, x: Math.round(r.x * env.unit) / env.unit, y: Math.round(r.y * env.unit) / env.unit});
+export const whole = r => ({...r, x: Math.round(r.x * env.unit) / env.unit, y: Math.round(r.y * env.unit) / env.unit});
 
 /** A place for other pieces. */
 export const box = (parent, r, more = {}) => put(new St.Widget(more), whole(r), parent);
