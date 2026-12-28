@@ -1,5 +1,6 @@
 // Small pieces the parts are made of. All places and sizes are in points, colours [r, g, b, alpha].
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -8,6 +9,8 @@ import {env} from './env.js';
 export const REGULAR = 440, MEDIUM = 520, SEMI = 600, BOLD = 700;
 export const WHITE = [255, 255, 255, 1], BLACK = [0, 0, 0, 1];
 export const EASE = Clutter.AnimationMode.EASE_OUT_EXPO;
+// By its file, as other sets of icons have a grid or a foot by this name.
+export const LOGO = Gio.FileIcon.new(Gio.File.new_for_path('/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg'));
 
 export const rect = (x, y, w, h) => ({x, y, w, h});
 export const hex = (n, a = 1) => [n >> 16 & 255, n >> 8 & 255, n & 255, a];

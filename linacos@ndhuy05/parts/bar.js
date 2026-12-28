@@ -9,7 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {BLACK, BOLD, fill, hex, icon, measure, MEDIUM, put, rect, text, WHITE} from '../lib/draw.js';
+import {BLACK, BOLD, fill, hex, icon, LOGO, measure, MEDIUM, put, rect, text, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
 import {quick} from '../lib/quick.js';
@@ -150,7 +150,7 @@ export class Bar {
         this.wipe(this.left);
         this.app = frontApp();
         const logo = this.place(this.left, 10, 34, 'logo', 'System');
-        icon(logo, 'start-here-symbolic', rect(9, 7, 16, 16), this.ink);
+        icon(logo, LOGO, rect(9, 7, 16, 16), this.ink);
         let x = 43.5;
         for (const which of titles(this.app)) {
             const name = which === 'app' ? this.app?.get_name() ?? 'Desktop' : which;

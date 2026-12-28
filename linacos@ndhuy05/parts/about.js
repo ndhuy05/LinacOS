@@ -4,7 +4,7 @@ import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {settings} from '../lib/apps.js';
-import {BOLD, fill, hex, icon, inks, MEDIUM, press, rect, REGULAR, SEMI, text} from '../lib/draw.js';
+import {BOLD, fill, hex, icon, inks, LOGO, MEDIUM, press, rect, REGULAR, SEMI, text} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
@@ -33,7 +33,7 @@ export function openAbout(shell) {
     const x = sign(body, 'cross', WIDE - 21, 21, [0, 0, 0, 0.6], undefined, 0.8);
     x.hide();
     close.connect('notify::hover', () => (x.visible = close.hover));
-    icon(body, 'start-here-symbolic', rect((WIDE - 84) / 2, 34, 84, 84), ink.text);
+    icon(body, LOGO, rect((WIDE - 84) / 2, 34, 84, 84), ink.text);
     text(body, GLib.get_host_name(), rect(16, 138, WIDE - 32, 30), 21, BOLD, ink.text, 'center');
     const memory = Number(read('/proc/meminfo', /MemTotal:\s+(\d+)/)) / 1024 / 1024;
     const rows = [
