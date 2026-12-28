@@ -2,6 +2,8 @@
 // person's language, so ours only show them in another form.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {env} from './env.js';
+
 const home = () => Main.panel.statusArea.quickSettings;
 const items = name => home()?.[name]?.quickSettingsItems ?? [];
 const network = kind => items('_network').find(t => t.constructor.name === kind);
@@ -11,6 +13,18 @@ export function flip(toggle) {
     if (toggle.toggle_mode)
         toggle.checked = !toggle.checked;
     toggle.emit('clicked', 1);
+}
+
+/** Light or dark. The switch only knows Ubuntu's icons: it puts them back, or leaves older apps as they were. */
+export function flipDark() {
+    const {desktop} = env, icons = desktop.get_string('icon-theme');
+    flip(quick.dark);
+    if (icons.startsWith('Yaru'))
+        return;
+    desktop.set_string('icon-theme', icons);
+    const apps = desktop.get_string('gtk-theme').replace(/-dark$/, '');
+    if (apps.startsWith('Yaru'))
+        desktop.set_string('gtk-theme', desktop.get_string('color-scheme') === 'prefer-dark' ? `${apps}-dark` : apps);
 }
 
 export const quick = {

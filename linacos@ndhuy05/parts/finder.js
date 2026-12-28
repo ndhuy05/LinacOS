@@ -14,7 +14,7 @@ import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
 import {columns} from '../lib/layout.js';
 import {Mover} from '../lib/mover.js';
-import {flip, quick} from '../lib/quick.js';
+import {flipDark, quick} from '../lib/quick.js';
 import {best} from '../lib/search.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
@@ -39,7 +39,7 @@ function commands(shell) {
         ['Mission Control', 'focus-windows-symbolic', () => shell.mission()],
         ['Downloads', 'folder-download-symbolic', () => open(GLib.filename_to_uri(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ?? GLib.get_home_dir(), null))],
         ['Empty Trash…', 'user-trash-symbolic', () => shell.dock.empty()],
-        ['Dark Mode', 'weather-clear-night-symbolic', () => flip(quick.dark)],
+        ['Dark Mode', 'weather-clear-night-symbolic', flipDark],
         ['Lock Screen', 'system-lock-screen-symbolic', () => session.activateLockScreen(), session.canLockScreen],
         ['Suspend', 'media-playback-pause-symbolic', () => session.activateSuspend(), session.canSuspend],
         ['Restart…', 'system-reboot-symbolic', () => session.activateRestart(), session.canRestart],

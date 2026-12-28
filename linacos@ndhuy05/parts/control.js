@@ -13,7 +13,7 @@ import {box, EASE, fill, icon, inks, MEDIUM, press, put, rect, REGULAR, SEMI, te
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
-import {flip, quick} from '../lib/quick.js';
+import {flip, flipDark, quick} from '../lib/quick.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
 
@@ -160,7 +160,7 @@ export function openControl(shell) {
         capsule(at.focus, r => pill(r, 'moon', 'Focus', quick.focus)),
         capsule(at.windows, r => round(r, 'windows', 'Mission Control', go(() => shell.mission()))),
         capsule(at.cast, r => round(r, 'cast', 'Displays', go(() => settings('display')))),
-        capsule(at.half, r => round(r, 'half', 'Dark Mode', () => flip(quick.dark))),
+        capsule(at.half, r => round(r, 'half', 'Dark Mode', flipDark)),
         capsule(at.dock, r => round(r, 'dock', 'Automatically Hide the Dock', () => cfg.set_boolean('autohide', !cfg.get_boolean('autohide')))),
         {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
         {r: cell(0, 4, 4, 1), radius: 25, draw: line('Display', light)},
