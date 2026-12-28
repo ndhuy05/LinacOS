@@ -9,6 +9,7 @@ import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
+import System from 'system';
 
 export const coglContext = () => global.stage.context.get_backend().get_cogl_context();
 
@@ -49,6 +50,8 @@ export const RedrawCounter = GObject.registerClass(class LinacRedrawCounter exte
     }
 
     vfunc_paint_node(node, paintContext, flags) {
+        if (!paintingView)
+            freeSoon();
         if (flags & Clutter.EffectPaintFlags.ACTOR_DIRTY)
             this.count++;
         super.vfunc_paint_node(node, paintContext, flags);
@@ -319,6 +322,19 @@ export function addBlit(root, source, target, colorState, rect) {
 let paintingView = null;
 let paintSignalIds = [];
 
+// A recorded or shared screen is painted into a new buffer every frame. JS holds each one until a garbage
+// collection, and does not count their size, so without this they fill the memory of the computer.
+const FREE_MS = 500;
+let freeing = 0;
+
+function freeSoon() {
+    freeing ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, FREE_MS, () => {
+        freeing = 0;
+        System.gc();
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
 export function trackViewPaints() {
     paintSignalIds = [
         global.stage.connect('before-paint', (_stage, view) => {
@@ -336,6 +352,9 @@ export function untrackViewPaints() {
         global.stage.disconnect(id);
     paintSignalIds = [];
     paintingView = null;
+    if (freeing)
+        GLib.source_remove(freeing);
+    freeing = 0;
 }
 
 // Whether the redraw clip is the whole of a view; no clip at all is an unclipped redraw.
