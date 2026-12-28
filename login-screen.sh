@@ -7,6 +7,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 id=linacos@ndhuy05
 share=/usr/local/share
 settings=/usr/share/gdm/dconf/95-linacos
+# For everybody who has not chosen a scale, and at the login screen nobody has.
+scale=/etc/xdg/monitors.xml
 
 if [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ]; then
     echo "The login screen belongs to the whole computer. Run this with sudo." >&2
@@ -14,6 +16,10 @@ if [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ]; then
 fi
 
 remove() {
+    # Only the one put there by this script.
+    if cmp -s "$scale" "$share/linacos/monitors.xml"; then
+        rm "$scale"
+    fi
     rm -rf "$settings" "$share/gnome-shell/extensions/$id" "$share/linacos" "$share/fonts/linacos"
 }
 if [ "${1:-}" = --remove ]; then
@@ -59,6 +65,12 @@ if [ "${picture##*.}" != xml ] && them test -f "$picture" && them cat -- "$pictu
     wallpaper=file://$share/linacos/wallpaper
 else
     echo "Your wallpaper is not a single picture, so the login screen gets a plain colour."
+fi
+screens=$(getent passwd "$SUDO_USER" | cut -d: -f6)/.config/monitors.xml
+if [ -e "$scale" ]; then
+    echo "$scale is there already, so the login screen keeps the scale that it sets."
+elif them test -f "$screens" && them cat -- "$screens" > "$share/linacos/monitors.xml"; then
+    cp "$share/linacos/monitors.xml" "$scale"
 fi
 clock=24h
 [ "$(theirs org.gnome.desktop.interface clock-format)" != 12h ] || clock=12h
