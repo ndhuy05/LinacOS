@@ -8,7 +8,7 @@ import St from 'gi://St';
 import {getAppFavorites} from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {appIcon, FILES, lookup, open, system} from '../lib/apps.js';
+import {appIcon, FILES, lookup, open, placeIcon, system} from '../lib/apps.js';
 import {css, inks, measure, put, rect, REGULAR, text} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
@@ -17,7 +17,6 @@ import {factor, place} from '../lib/lens.js';
 import {Mover} from '../lib/mover.js';
 import {settle} from '../lib/screens.js';
 import {openSheet} from '../lib/sheet.js';
-import {ownIcon} from '../lib/signs.js';
 import {Spring} from '../lib/spring.js';
 import {now, windowsOf} from '../lib/windows.js';
 import {actionsOf, closeAll, LINE, openMenu, r} from './menus.js';
@@ -163,7 +162,7 @@ class Dock {
             item.pic = put(new St.Widget({style: `background-color: ${css([...ink, 0.42])};`}), rect(-0.5, this.base - size, 1, size), item.actor);
         } else {
             const r1 = rect(-big / 2, this.base - big, big, big);
-            item.pic = w.kind === 'app' ? appIcon(item.actor, w.app, r1) : ownIcon(item.actor, w.kind, r1, this.full);
+            item.pic = w.kind === 'app' ? appIcon(item.actor, w.app, r1) : placeIcon(item.actor, w.kind, r1, this.full);
             item.pic.set_pivot_point(0.5, 1);
         }
         if (w.kind === 'app')
@@ -516,7 +515,7 @@ class Dock {
                 return;
             this.full = full;
             const {pic} = item;
-            item.pic = ownIcon(item.actor, 'trash', rect(-this.size * LARGEST / 2, this.base - this.size * LARGEST, this.size * LARGEST, this.size * LARGEST), full);
+            item.pic = placeIcon(item.actor, 'trash', rect(-this.size * LARGEST / 2, this.base - this.size * LARGEST, this.size * LARGEST, this.size * LARGEST), full);
             item.pic.set_pivot_point(0.5, 1);
             pic.destroy();
             this.mover.go();
