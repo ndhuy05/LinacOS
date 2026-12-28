@@ -13,7 +13,7 @@ const KINDS = {
     note: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 10}),
     field: () => ({light: [0.42, 0.52], own: [0.02, 0.05], ...PANEL, blur: 5}),
     // The style of the app tints it, so this only blurs.
-    side: () => ({...both(1, 0), blur: 16, colour: 1.4}),
+    side: () => ({...both(1, 0), blur: 24, colour: 1.4}),
     night: () => ({light: [0.46, 0.52], own: [0.04, 0.05], ...PANEL, blur: 5}),
 };
 KINDS.dialog = KINDS.menu;

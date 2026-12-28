@@ -147,7 +147,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
         if (!this._panes.length || !fade)
             return;
         const ctx = coglContext();
-        base ??= {glass: pipeline(ctx, GLASS, 3), shade: pipeline(ctx, SHADE, 1), half: pipeline(ctx, HALF, 1)};
+        base ??= {glass: pipeline(ctx, GLASS, 2), shade: pipeline(ctx, SHADE, 1), half: pipeline(ctx, HALF, 1)};
         const [x, y, w, h] = this._behind();
         const {copy, missed, spared} = this._copier.take(this, root, context, localToStage(this, x, y, x + w, y + h), false, this._redraws.count);
         // Something no relay follows may have changed in a frame that kept the old copy.
@@ -169,8 +169,13 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             n++;
             if (pen.from !== base[kind])
                 Object.assign(pen, {from: base[kind], p: base[kind].copy()});
-            if (kind === 'glass')
-                [copy.texture, ...copy.small.map(s => s.texture)].forEach((t, i) => pen.p.set_layer_texture(i, t));
+            if (kind === 'glass') {
+                // The two copies whose pixels are about as large as the gaps in the blur.
+                const level = Math.min(Math.max(Math.log2(Math.max(numbers.blur, 0.01)) - 0.5, 0), 4), low = Math.min(Math.floor(level), 3);
+                const all = [copy.texture, ...copy.small.map(s => s.texture)];
+                [all[low], all[low + 1]].forEach((t, i) => pen.p.set_layer_texture(i, t));
+                numbers.between = level - low;
+            }
             set(pen.p, {area: pixels(area), size, unit, fade, ...numbers});
             const node = Clutter.PipelineNode.new(pen.p);
             root.add_child(node);
@@ -190,12 +195,12 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
         }
     }
 
-    // A half and a quarter of the copy, for the wider blurs.
+    // The copy at a half down to a sixteenth of its size, for the wider blurs.
     _shrink(ctx, root, copy) {
         if (copy.shrunk === copy.serial)
             return;
         let [w, h, from] = [copy.width, copy.height, copy.texture];
-        copy.small ??= [1, 2].map(() => {
+        copy.small ??= [1, 2, 3, 4].map(() => {
             [w, h] = [Math.max(w >> 1, 1), Math.max(h >> 1, 1)];
             return {...createTarget(w, h, copy.format), w, h, pen: null};
         });

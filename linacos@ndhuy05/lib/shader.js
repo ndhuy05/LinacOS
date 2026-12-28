@@ -15,6 +15,7 @@ uniform float shine;
 uniform float glow;
 uniform float colour;
 uniform float blur;
+uniform float between;
 uniform float tail;
 uniform float unit;
 uniform float fade;
@@ -43,7 +44,6 @@ vec2 facing(vec2 p) {
 }
 // A spiral of points is a soft blur already; the smaller pictures fill the gaps between them.
 vec3 soft(vec2 at, float wide) {
-    float level = clamp(log2(max(wide, 0.01)) - 0.5, 0.0, 2.0);
     vec3 c = vec3(0.0);
     float all = 0.0;
     for (int i = 0; i < 24; i++) {
@@ -51,9 +51,7 @@ vec3 soft(vec2 at, float wide) {
         float w = exp(-r * r / 2.0);
         float turn = float(i) * 2.399963;
         vec2 uv = (at + vec2(cos(turn), sin(turn)) * r * wide) / size;
-        vec3 half_ = texture2D(cogl_sampler1, uv).rgb;
-        vec3 other = level < 1.0 ? texture2D(cogl_sampler0, uv).rgb : texture2D(cogl_sampler2, uv).rgb;
-        c += w * mix(half_, other, abs(level - 1.0));
+        c += w * mix(texture2D(cogl_sampler0, uv).rgb, texture2D(cogl_sampler1, uv).rgb, between);
         all += w;
     }
     return c / all;
