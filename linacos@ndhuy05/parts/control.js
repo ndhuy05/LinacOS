@@ -15,7 +15,7 @@ import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {dial, forget} from '../lib/light.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
-import {Sheet} from '../lib/sheet.js';
+import {openSheet, Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
 
 const STEP = 76, AIR = 12, WIDE = 4 * STEP + AIR;
@@ -233,18 +233,19 @@ export class Level {
         this.ways = new InjectionManager();
         const way = (name, f) => this.ways.overrideMethod(Main.osdWindowManager, name, () => f);
         way('showAll', (what, label, level, most) => this.show(what, label, level, most));
-        way('showOne', (_, what, label, level, most) => this.show(what, label, level, most));
+        way('showOne', (on, what, label, level, most) => this.show(what, label, level, most, on));
         way('show', (what, label, levels) => {
-            const {level, maxLevel} = Object.values(levels)[0] ?? {};
-            this.show(what, label, level, maxLevel);
+            const [on, {level, maxLevel} = {}] = Object.entries(levels)[0] ?? [];
+            this.show(what, label, level, maxLevel, on);
         });
         way('hideAll', () => this.hide(0));
         this.signal = Main.layoutManager.connect('monitors-changed', forget);
     }
 
-    show(what, label, level, most = 1) {
-        const {primaryMonitor: m} = Main.layoutManager, u = env.unit;
-        if (!m)
+    show(what, label, level, most = 1, on = Main.layoutManager.primaryIndex) {
+        const {primaryMonitor, monitors: {[on]: m}} = Main.layoutManager, u = env.unit;
+        // Control Center lies in the same corner and shows it already.
+        if (!m || openSheet()?.name === 'control')
             return;
         const names = what?.get_names?.()[0] ?? '';
         const name = label || (/brightness/.test(names) ? 'Display' : /microphone|audio-input/.test(names) ? 'Microphone' : /audio|volume/.test(names) ? 'Sound' : '');
@@ -260,7 +261,7 @@ export class Level {
         }
         // Below a notification, which comes to the same corner.
         const {_banner: note, _bannerBin: bin} = Main.messageTray;
-        const top = note ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
+        const top = note && m === primaryMonitor ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
         put(this.root, rect((m.x + m.width) / u - 306, Math.max(m.y / u + 40, top / u + 8), 292, 64));
         this.body.destroy_all_children();
         const dim = inks('tile').dim;
