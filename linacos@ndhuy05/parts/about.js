@@ -20,7 +20,7 @@ function read(path, pattern) {
 }
 
 export function openAbout(shell) {
-    const {primaryMonitor: m} = Main.layoutManager, u = env.unit;
+    const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const ink = inks('dialog');
     const sheet = new Sheet({
         name: 'about', x: (m.x + (m.width - WIDE * u) / 2) / u, y: (m.y + (m.height - HIGH * u) / 2.6) / u, fade: 110, shade: 'dialog',

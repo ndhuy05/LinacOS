@@ -69,7 +69,7 @@ function cross(parent, x, y, name, act) {
 }
 
 export function openNotes(shell) {
-    const {primaryMonitor: m} = Main.layoutManager, u = env.unit;
+    const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw, mh] = [m.x, m.y, m.width, m.height].map(v => v / u);
     const ink = inks('menu');
     let soon = null;

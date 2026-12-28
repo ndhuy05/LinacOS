@@ -116,7 +116,7 @@ export function openMission(shell) {
             const mine = all.filter(([, w]) => w.get_monitor() === i);
             const middle = ([, w]) => w.get_frame_rect().x + w.get_frame_rect().width / 2;
             mine.sort((a, b) => middle(a) - middle(b));
-            const top = m.y + 48 + spaces, foot = i === primaryIndex ? shell.dock.roof : m.y + m.h;
+            const top = m.y + 48 + spaces, foot = shell.dock.roof(i);
             const places = arrange(mine.map(([, w]) => [w.get_frame_rect().width / u, w.get_frame_rect().height / u]), rect(m.x + 18, top, m.w - 36, foot - 38 - top), 13, 38);
             mine.forEach(([actor, win], n) => shots.push({actor, win, app: Shell.WindowTracker.get_default().get_window_app(win), to: places[n]}));
         });

@@ -109,7 +109,7 @@ export const stopFinder = () => {
 };
 
 export function openFinder(shell, apps) {
-    const {currentMonitor: m, primaryMonitor} = Main.layoutManager, u = env.unit;
+    const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw, mh] = [m.x, m.y, m.width, m.height].map(v => v / u);
     const cols = apps ? columns(mw - 24 - 2 * SIDE, CELL[0], 7) : 1;
     const w = apps ? Math.max(cols * CELL[0] + 2 * SIDE, NARROW) : NARROW;
@@ -117,7 +117,7 @@ export function openFinder(shell, apps) {
     // Apps have the field at the top of their own pane.
     const field = apps ? 61 : FIELD, gap = apps ? 0 : GAP;
     const most = apps
-        ? Math.min(519.5, (m === primaryMonitor ? shell.dock.roof : my + mh) - my - 12 - y0 - field - gap)
+        ? Math.min(519.5, shell.dock.roof(m.index) - my - 12 - y0 - field - gap)
         : Math.min(6, Math.floor((mh - y0 - FIELD - 60) / ROW)) * ROW + 22;
     const ink = inks('night');
     const every = apps ? installed() : [];

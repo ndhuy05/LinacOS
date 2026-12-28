@@ -15,6 +15,7 @@ import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {factor, place} from '../lib/lens.js';
 import {Mover} from '../lib/mover.js';
+import {settle} from '../lib/screens.js';
 import {openSheet} from '../lib/sheet.js';
 import {ownIcon} from '../lib/signs.js';
 import {Spring} from '../lib/spring.js';
@@ -25,9 +26,10 @@ const GAP = 3.7, END = 7.5, BELOW = 5.2, LARGEST = 1.7;
 const HOP_MS = 650, HOPS = 14;
 const TRASH = 'trash:///';
 
-export class Dock {
-    constructor(shell) {
+class Dock {
+    constructor(shell, index) {
         this.shell = shell;
+        this.index = index;
         this.items = [];
         this.pointer = null;
         this.swell = new Spring(0, 26, 1);
@@ -38,7 +40,7 @@ export class Dock {
         this.tip = new Glass([], 'label');
         this.name = new St.Widget();
         this.strut = new St.Widget({name: 'linacos-dock-room'});
-        this.edge = new St.Widget({name: 'linacos-dock-edge', reactive: true, visible: false});
+        this.edge = new St.Widget({name: 'linacos-dock-edge', reactive: true});
         this.icons = new St.Widget();
         for (const a of [this.glass, this.icons, this.hit, this.tip, this.name])
             this.root.add_child(a);
@@ -71,8 +73,7 @@ export class Dock {
         this.signals = [
             [favorites, favorites.connect('changed', again)], [system(), system().connect('app-state-changed', again)],
             [system(), system().connect('installed-changed', again)], [tracker, tracker.connect('tracked-windows-changed', again)],
-            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.build())],
-            [global.window_manager, global.window_manager.connect('minimize', (_, actor) => this.shrink(actor))],
+            [global.display, global.display.connect('window-entered-monitor', () => this.aim())],
         ];
         this.unwatch = env.watch(() => this.build());
         this.build();
@@ -81,10 +82,9 @@ export class Dock {
 
     /** Everything that depends on the settings and the screen. */
     build() {
-        const m = Main.layoutManager.primaryMonitor;
+        const m = Main.layoutManager.monitors[this.index], u = env.unit;
         if (!m)
             return;
-        const u = env.unit;
         this.screen = rect(m.x / u, m.y / u, m.width / u, m.height / u);
         this.size = env.settings.get_int('dock-size');
         this.hides = env.settings.get_boolean('autohide');
@@ -94,8 +94,7 @@ export class Dock {
         this.top = Math.round(this.screen.h - this.high - BELOW) - (this.screen.h - this.room);
         this.base = this.top + this.high - 10;
         put(this.root, rect(this.screen.x, this.screen.y + this.screen.h - this.room, this.screen.w, this.room));
-        put(this.edge, rect(this.screen.x, this.screen.y + this.screen.h - 2, this.screen.w, 2));
-        this.edge.visible = this.hides;
+        put(this.edge, rect(this.screen.x, this.screen.y + this.screen.h - 2, this.screen.w, this.hides ? 2 : 0));
         this.items.forEach(i => i.actor.destroy());
         this.items = [];
         this.refresh(true);
@@ -187,24 +186,14 @@ export class Dock {
         this.mover.go();
     }
 
-    /** Tells the windows where they shrink to. */
+    /** Tells the windows on this screen where they shrink to. */
     aim() {
         const u = env.unit, y = this.screen.y + this.screen.h - this.room + this.base - this.size;
         for (const i of this.items) {
             const r1 = new Mtk.Rectangle({x: Math.round((this.screen.x + i.x.end - this.size / 2) * u), y: Math.round(y * u), width: Math.round(this.size * u), height: Math.round(this.size * u)});
-            for (const w of i.app ? windowsOf(i.app) : [])
+            for (const w of i.app ? windowsOf(i.app).filter(own => own.get_monitor() === this.index) : [])
                 w.set_icon_geometry(r1);
         }
-    }
-
-    /** GNOME fades a window long before it is at its icon. This keeps it solid on the way. */
-    shrink(actor) {
-        // A window that fills the screen only fades.
-        if (!actor.get_transition('scale-x'))
-            return;
-        const {EASE_IN_QUINT, EASE_IN_OUT_CUBIC} = Clutter.AnimationMode;
-        for (const name of ['x', 'y', 'scale-x', 'scale-y', 'opacity'])
-            actor.get_transition(name)?.set_progress_mode(name === 'opacity' ? EASE_IN_QUINT : EASE_IN_OUT_CUBIC);
     }
 
     step(dt) {
@@ -240,6 +229,11 @@ export class Dock {
         this.plate = rect(left, this.top, right - left, this.high);
         this.glass.set([{make: 'dock', ...this.plate, r: Math.round(this.high * 0.31), round: true}]);
         this.root.translation_y = this.slide.x * env.unit;
+        // Another screen may lie below this one.
+        if (this.slide.x)
+            this.root.set_clip(0, 0, this.root.width, Math.max(this.room - this.slide.x, 0) * env.unit);
+        else
+            this.root.remove_clip();
         const up = this.pointer !== null && env.settings.get_boolean('magnify') ? this.size * 0.7 : 0;
         put(this.hit, rect(left, this.top - up, right - left, this.room - this.top + up));
         this.drawName();
@@ -402,7 +396,7 @@ export class Dock {
     /** For Mission Control, which lies below the Dock but has the pointer. */
     pressed(x, y) {
         const p = this.plate, item = this.itemAt(x - this.screen.x);
-        if (item && y >= this.screen.y + this.screen.h - this.room + p.y)
+        if (item && y >= this.screen.y + this.screen.h - this.room + p.y && y < this.screen.y + this.screen.h)
             this.choose(item);
     }
 
@@ -475,7 +469,7 @@ export class Dock {
             ];
         }
         this.over = null;
-        openMenu(rows, {x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
+        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
         this.drawName();
     }
 
@@ -537,10 +531,49 @@ export class Dock {
     destroy() {
         this.drag?.grab.dismiss();
         this.unwatch();
+        this.soon?.();
+        this.unhide?.();
         this.mover.stop();
         this.bin?.cancel();
         this.signals.forEach(([o, id]) => o.disconnect(id));
         [this.root, this.strut, this.edge].forEach(a => a.destroy());
         this.items = null;
+    }
+}
+
+/** One Dock on every screen. */
+export class Docks {
+    constructor(shell) {
+        this.all = [];
+        const build = () => {
+            this.all.forEach(d => d.destroy());
+            this.all = Main.layoutManager.monitors.map((_, i) => new Dock(shell, i));
+            settle(this.all.flatMap(d => [d.root, d.strut, d.edge]));
+        };
+        this.signals = [
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', build)],
+            [global.window_manager, global.window_manager.connect('minimize', (_, actor) => this.shrink(actor))],
+        ];
+        build();
+    }
+
+    /** GNOME fades a window long before it is at its icon. This keeps it solid on the way. */
+    shrink(actor) {
+        // A window that fills the screen only fades.
+        if (!actor.get_transition('scale-x'))
+            return;
+        const {EASE_IN_QUINT, EASE_IN_OUT_CUBIC} = Clutter.AnimationMode;
+        for (const name of ['x', 'y', 'scale-x', 'scale-y', 'opacity'])
+            actor.get_transition(name)?.set_progress_mode(name === 'opacity' ? EASE_IN_QUINT : EASE_IN_OUT_CUBIC);
+    }
+
+    roof = index => this.all[index].roof;
+    pressed = (x, y) => this.all.forEach(d => d.pressed(x, y));
+    bounce = app => this.all.forEach(d => d.bounce(app));
+    empty = () => this.all[0].empty();
+
+    destroy() {
+        this.signals.forEach(([o, id]) => o.disconnect(id));
+        this.all.forEach(d => d.destroy());
     }
 }

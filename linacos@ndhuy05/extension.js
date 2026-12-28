@@ -10,7 +10,7 @@ import {everyWindow, stopTyping, windowsOf} from './lib/windows.js';
 import {openAbout} from './parts/about.js';
 import {Bar} from './parts/bar.js';
 import {Level, openControl} from './parts/control.js';
-import {Dock} from './parts/dock.js';
+import {Docks} from './parts/dock.js';
 import {openFinder, stopFinder} from './parts/finder.js';
 import {Frost} from './parts/frost.js';
 import {Gnome} from './parts/gnome.js';
@@ -62,7 +62,7 @@ export default class LinacOS extends Extension {
         this.gnome = new Gnome(this);
         this.frost = new Frost();
         this.bar = new Bar(this);
-        this.dock = new Dock(this);
+        this.dock = new Docks(this);
         this.level = new Level();
         this.banners = new Banners();
         this.switcher = new Switcher();

@@ -13,6 +13,7 @@ import {BLACK, BOLD, fill, hex, icon, LOGO, measure, MEDIUM, put, rect, text, WH
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
 import {quick} from '../lib/quick.js';
+import {settle} from '../lib/screens.js';
 import {closeSheet, openSheet} from '../lib/sheet.js';
 import {battery, sign, waves} from '../lib/signs.js';
 import {frontApp} from '../lib/windows.js';
@@ -30,10 +31,9 @@ export class Bar {
         const {panel} = Main;
         const area = panel.statusArea;
         panel.add_style_class_name('linacos-bar');
-        this.left = new St.Widget({style_class: 'linacos', height: HIGH * env.unit});
-        this.right = new St.Widget({style_class: 'linacos', height: HIGH * env.unit});
-        panel._leftBox.insert_child_at_index(this.left, 0);
-        panel._rightBox.add_child(this.right);
+        this.strips = [this.strip()];
+        panel._leftBox.insert_child_at_index(this.strips[0].left, 0);
+        panel._rightBox.add_child(this.strips[0].right);
         this.hidden = [area.activities, area.dateMenu].filter(Boolean).map(b => b.container);
         this.hidden.forEach(c => c.hide());
         this.clock = new GnomeDesktop.WallClock();
@@ -43,17 +43,43 @@ export class Bar {
             [tracker, tracker.connect('notify::focus-app', () => this.drawLeft())],
             [this.clock, this.clock.connect('notify::clock', () => this.drawRight())],
             [backdrop, backdrop.connect('changed', () => this.look())],
-            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.look())],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.spread())],
             [Main.layoutManager, Main.layoutManager.connect('startup-complete', () => this.look())],
             [Main.sessionMode, Main.sessionMode.connect('updated', () => this.hidden.forEach(c => c.hide()))],
         ];
-        this.unwatch = env.watch(() => {
-            this.draw();
-            this.look();
-        });
-        this.draw();
-        this.look();
+        this.unwatch = env.watch(() => this.spread());
+        this.spread();
         this.join();
+    }
+
+    strip(on, root) {
+        const [left, right] = [0, 1].map(() => new St.Widget({style_class: 'linacos', height: HIGH * env.unit}));
+        return {on, root, left, right};
+    }
+
+    /** GNOME has a bar on the main screen only. The others get one that is ours alone. */
+    spread() {
+        for (const {root, left, right} of this.strips.splice(1)) {
+            [left, right].forEach(side => this.wipe(side));
+            root.destroy();
+        }
+        const {monitors, primaryIndex} = Main.layoutManager, u = env.unit;
+        this.strips[0].on = primaryIndex;
+        monitors.forEach((m, on) => {
+            if (on === primaryIndex)
+                return;
+            const root = put(new St.Widget({name: 'linacos-bar'}), rect(m.x / u, m.y / u, m.width / u, HIGH));
+            const strip = this.strip(on, root);
+            root.add_child(strip.left);
+            root.add_child(strip.right);
+            Main.layoutManager.addChrome(root, {affectsStruts: true, trackFullscreen: true});
+            this.strips.push(strip);
+        });
+        settle(this.strips.slice(1).map(s => s.root));
+        this.draw();
+        if (!this.items.includes(this.lit))
+            this.lit = null;
+        this.look();
     }
 
     // GNOME loads its quick settings a moment after it starts.
@@ -105,7 +131,7 @@ export class Bar {
                     const [, c] = shot.pick_color_finish(res);
                     lumas.push((0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 255);
                     const white = lumas.reduce((a, b) => a + b, 0) / lumas.length < 0.62;
-                    if (lumas.length === 12 && white !== this.white && this.left) {
+                    if (lumas.length === 12 && white !== this.white && this.strips) {
                         this.white = white;
                         this.draw();
                     }
@@ -124,11 +150,11 @@ export class Bar {
     }
 
     // `kind` is `menu`, or the name of the panel that the place opens.
-    place(side, x, w, which, name, kind = 'menu') {
+    place(side, on, x, w, which, name, kind = 'menu') {
         const actor = put(new St.Widget({reactive: true, accessible_name: name, accessible_role: Atk.Role.MENU}), rect(Math.round(x), 0, w, HIGH), side);
         const back = fill(actor, rect(kind === 'menu' || w > 60 ? 0 : 2, 3, kind === 'menu' || w > 60 ? w : w - 4, HIGH - 6), 12, [...this.ink.slice(0, 3), 0.12]);
-        back.visible = this.lit?.which === which;
-        const item = {actor, back, which, kind, side};
+        back.visible = this.lit?.which === which && this.lit.on === on;
+        const item = {actor, back, which, kind, side, on};
         const down = () => {
             this.press(item);
             return Clutter.EVENT_STOP;
@@ -147,27 +173,35 @@ export class Bar {
     }
 
     drawLeft() {
-        this.wipe(this.left);
         this.app = frontApp();
-        const logo = this.place(this.left, 10, 34, 'logo', 'System');
+        this.strips.forEach(s => this.fillLeft(s));
+    }
+
+    fillLeft({left, on}) {
+        this.wipe(left);
+        const logo = this.place(left, on, 10, 34, 'logo', 'System');
         icon(logo, LOGO, rect(9, 7, 16, 16), this.ink);
         let x = 43.5;
         for (const which of titles(this.app)) {
             const name = which === 'app' ? this.app?.get_name() ?? 'Desktop' : which;
             const weight = which === 'app' ? BOLD : MEDIUM;
             const w = Math.round((measure(name, 12.5, weight)[0] + 21) * 2) / 2;
-            text(this.place(this.left, x, w, which, name), name, rect(0, 0, w, HIGH), 12.5, weight, this.ink, 'center');
+            text(this.place(left, on, x, w, which, name), name, rect(0, 0, w, HIGH), 12.5, weight, this.ink, 'center');
             x += w;
         }
-        this.left.width = x * env.unit;
+        left.width = x * env.unit;
     }
 
     drawRight() {
-        this.wipe(this.right);
+        this.strips.forEach(s => this.fillRight(s));
+    }
+
+    fillRight({root, right, on}) {
+        this.wipe(right);
         const c = this.ink;
         let x = 0;
         const add = (w, which, name, kind) => {
-            const actor = this.place(this.right, x, w, which, name, kind);
+            const actor = this.place(right, on, x, w, which, name, kind);
             x += w;
             return actor;
         };
@@ -193,7 +227,10 @@ export class Bar {
         const words = `${now.format('%a %b %-e')}  ${now.format(half ? '%-l:%M %p' : '%H:%M')}`;
         const w = Math.round((measure(words, 12.5, MEDIUM)[0] + 21) * 2) / 2;
         text(add(w, 'notes', words, 'notes'), words, rect(0, 0, w, HIGH), 12.5, MEDIUM, c, 'center');
-        this.right.width = (x + 10) * env.unit;
+        right.width = (x + 10) * env.unit;
+        // GNOME puts the one in its own bar to the right itself.
+        if (root)
+            right.x = root.width - right.width;
     }
 
     /** The title at a point of the stage. */
@@ -213,8 +250,8 @@ export class Bar {
     }
 
     /** Lights up a title for as long as the sheet that belongs to it is open. */
-    light(which) {
-        const item = this.items.find(i => i.which === which);
+    light(which, on = Main.layoutManager.currentMonitor.index) {
+        const item = this.items.find(i => i.which === which && i.on === on);
         this.lit?.back.hide();
         this.lit = item ?? null;
         item?.back.show();
@@ -232,20 +269,20 @@ export class Bar {
             return;
         }
         const beside = by => {
-            const menus = this.items.filter(i => i.kind === 'menu').sort((a, b) => a.actor.get_transformed_position()[0] - b.actor.get_transformed_position()[0]);
+            const menus = this.items.filter(i => i.kind === 'menu' && i.on === item.on).sort((a, b) => a.actor.get_transformed_position()[0] - b.actor.get_transformed_position()[0]);
             const next = menus[(menus.findIndex(i => i.which === item.which) + by + menus.length) % menus.length];
             closeSheet(0);
             this.open(next);
             return true;
         };
         const [x] = item.actor.get_transformed_position();
-        const dark = this.light(item.which);
+        const dark = this.light(item.which, item.on);
         const rows = rowsOf(item.which, this.app, this.shell);
         openMenu(rows, {
-            x: x / env.unit - 5, y: Main.layoutManager.primaryMonitor.y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
+            on: item.on, x: x / env.unit - 5, y: Main.layoutManager.monitors[item.on].y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
             over: (px, py) => {
                 const other = this.at(px, py);
-                if (!other || other.kind !== 'menu' || other.which === item.which)
+                if (!other || other.kind !== 'menu' || other.which === item.which && other.on === item.on)
                     return false;
                 closeSheet(0);
                 this.open(other);
@@ -275,9 +312,8 @@ export class Bar {
             home.reactive = true;
             home.container.show();
         }
-        this.left.destroy();
-        this.right.destroy();
-        this.left = this.right = null;
+        this.strips.forEach(({root, left, right}) => [left, right, root].forEach(a => a?.destroy()));
+        this.strips = null;
         panel.remove_style_class_name('linacos-bar');
         panel._updatePanel();
     }

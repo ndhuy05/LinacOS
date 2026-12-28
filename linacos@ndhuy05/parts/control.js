@@ -66,7 +66,7 @@ function cover(uri, show, art) {
 }
 
 export function openControl(shell) {
-    const {primaryMonitor: m} = Main.layoutManager, u = env.unit;
+    const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw] = [m.x / u, m.y / u, m.width / u];
     const ink = inks('tile');
     const signals = [], cfg = env.settings;
@@ -165,7 +165,7 @@ export function openControl(shell) {
         {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
         {r: cell(0, 4, 4, 1), radius: 25, draw: line('Display', light)},
         {r: cell(0, 5, 4, 1), radius: 25, draw: line('Sound', sound)},
-        ...my + 36 + 544 <= shell.dock.roof ? [{r: cell(0, 6, 4, 1), radius: 25, draw: line('Liquid Glass', glass)}] : [],
+        ...my + 36 + 544 <= shell.dock.roof(m.index) ? [{r: cell(0, 6, 4, 1), radius: 25, draw: line('Liquid Glass', glass)}] : [],
     ];
     const places = tiles();
     const sheet = new Sheet({

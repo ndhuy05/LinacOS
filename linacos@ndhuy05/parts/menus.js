@@ -22,10 +22,10 @@ export const r = (label, act, more = {}) => ({label, act, live: true, ...more});
 const high = row => row.line ? LINE_ROW : ROW;
 
 /**
- * Opens a menu at `x`, `y`, or with its foot at `y` and around `x` when it is `above` something.
+ * Opens a menu on the screen `on` at `x`, `y`, or with its foot at `y` and around `x` when it is `above` something.
  * `step(by)` goes to the menu beside it.
  */
-export function openMenu(rows, {x, y, above = false, step, over, outside, closed}) {
+export function openMenu(rows, {on, x, y, above = false, step, over, outside, closed}) {
     rows = rows.filter(Boolean).filter((row, i, all) => !row.line || all[i + 1] && !all[i + 1].line && all.slice(0, i).some(r => !r.line));
     const ink = inks('menu');
     const ticks = rows.some(row => row.check);
@@ -33,7 +33,7 @@ export function openMenu(rows, {x, y, above = false, step, over, outside, closed
     const wide = row => row.line ? 0 : left(row) + measure(row.label, 12.5, REGULAR)[0] + (row.key ? measure(row.key, 12.5, REGULAR)[0] + 28 : 0);
     const w = Math.ceil(Math.max(150, ...rows.map(wide))) + 18;
     const h = rows.reduce((sum, row) => sum + high(row), 0) + 2 * EDGE;
-    const area = Main.layoutManager.primaryMonitor;
+    const area = Main.layoutManager.monitors[on];
     const [mx, my, mw, mh] = [area.x, area.y, area.width, area.height].map(v => v / env.unit);
     x = Math.min(Math.max(above ? x - w / 2 : x, mx + 5), mx + mw - w - 5);
     y = Math.min(Math.max(above ? y - h : y, my + 30), my + mh - h - 5);
