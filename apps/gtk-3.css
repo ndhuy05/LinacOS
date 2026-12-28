@@ -1,6 +1,8 @@
 /* LinacOS: the look of macOS for the windows of GTK 3 apps. */
-decoration { border-radius: 14px; }
-window.csd:not(.maximized):not(.fullscreen):not(.tiled), window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar { border-top-left-radius: 14px; border-top-right-radius: 14px; }
+/* Only windows of libhandy, called unified, cut their content at the lower corners. */
+decoration { border-radius: 14px 14px 0 0; }
+window.unified > decoration { border-radius: 14px; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar { border-top-left-radius: 14px; border-top-right-radius: 14px; }
 
 headerbar { min-height: 46px; padding: 0 9px; box-shadow: none; }
 headerbar button:not(.titlebutton) { border-radius: 99px; }
@@ -9,7 +11,7 @@ headerbar .linked > button:not(.titlebutton):not(:last-child) { border-top-right
 
 /* The three lights. */
 .titlebar button.titlebutton, headerbar button.titlebutton {
-  min-width: 14px; min-height: 14px; padding: 0; margin: 0 1.5px; border: none; border-radius: 7px;
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0 1.5px; border: none; border-radius: 99px;
   background-image: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); text-shadow: none; -gtk-icon-shadow: none;
   color: transparent; -gtk-icon-transform: scale(0.6);
 }
@@ -18,7 +20,7 @@ headerbar .linked > button:not(.titlebutton):not(:last-child) { border-top-right
 .titlebar button.titlebutton.maximize { background-color: #28c840; }
 .titlebar button.titlebutton:hover { color: rgba(0, 0, 0, 0.62); }
 .titlebar button.titlebutton:active { box-shadow: inset 0 0 0 7px rgba(0, 0, 0, 0.2); }
-.titlebar:backdrop button.titlebutton:not(:hover) { background-color: alpha(currentColor, 0.22); box-shadow: none; }
+.titlebar:backdrop button.titlebutton:not(:hover) { background-color: rgba(128, 128, 128, 0.4); box-shadow: none; }
 
 menu, .menu, .context-menu { border-radius: 12px; padding: 5px; }
 menu menuitem, .menu menuitem { min-height: 18px; padding: 3px 11px; border-radius: 7px; }

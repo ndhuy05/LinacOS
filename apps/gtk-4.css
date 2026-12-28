@@ -6,19 +6,29 @@
   --headerbar-darker-shade-color: transparent;
   --linacos-pill: rgb(255 255 255 / 85%);
   --linacos-lift: 0 1px 5px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 7%);
-  --linacos-side: rgb(255 255 255 / 72%);
+  --linacos-side: rgb(246 246 250 / 66%);
+  --linacos-line: rgb(0 0 0 / 9%);
+  --linacos-split: rgb(0 0 0 / 14%);
+  --card-bg-color: rgb(0 0 0 / 3%);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --linacos-pill: rgb(255 255 255 / 11%);
-    --linacos-lift: 0 1px 5px rgb(0 0 0 / 20%), inset 0 0 0 0.5px rgb(255 255 255 / 12%);
-    --linacos-side: rgb(255 255 255 / 6%);
+    --linacos-pill: rgb(255 255 255 / 4%);
+    --linacos-lift: 0 1px 5px rgb(0 0 0 / 20%), inset 0 0 0 1px rgb(255 255 255 / 8%);
+    --linacos-side: rgb(30 30 36 / 58%);
+    --linacos-line: rgb(255 255 255 / 9%);
+    --linacos-split: rgb(255 255 255 / 16%);
+    --window-bg-color: #1c1c1e;
+    --view-bg-color: #1c1c1e;
+    --card-bg-color: rgb(0 0 0 / 16%);
+    --popover-bg-color: #2a2a2d;
   }
 }
 
 /* The three lights, drawn as discs because the buttons are as tall as the bar.
    Their signs show once the pointer is near. */
 windowcontrols.start { margin-left: 9px; }
+windowcontrols.end { margin-right: 6px; margin-left: 6px; }
 windowcontrols > button, windowcontrols > button:hover, windowcontrols > button:active {
   min-width: 14px; min-height: 14px; padding: 0; margin: 0 4.5px; border: none; border-radius: 7px;
   background: none; box-shadow: none; color: rgb(0 0 0 / 62%); -gtk-icon-size: 9px;
@@ -37,6 +47,10 @@ window:backdrop windowcontrols:not(:hover) > button {
 
 /* The bar on top belongs to the window, with its buttons as pills on it. */
 headerbar { min-height: 52px; background: none; box-shadow: none; border: none; }
+/* As wide as they are high. They fill the bar, so without a margin the round ones turn into eggs. */
+headerbar > windowhandle > box { padding: 3px 8px; }
+headerbar > windowhandle > box > widget > .start, headerbar > windowhandle > box > widget > .end, headerbar > windowhandle > box > menubutton, headerbar > windowhandle > box > widget > menubutton, headerbar viewswitcher { margin-top: 5px; margin-bottom: 5px; }
+headerbar button.image-button:not(.close):not(.minimize):not(.maximize) { min-width: 26px; min-height: 26px; padding: 5px; }
 toolbarview > .top-bar, toolbarview > .bottom-bar { background: none; box-shadow: none; }
 headerbar button.image-button:not(.close):not(.minimize):not(.maximize), headerbar button.text-button:not(.suggested-action):not(.destructive-action), headerbar button.image-text-button,
 headerbar menubutton > button, headerbar splitbutton > button, headerbar splitbutton > menubutton > button, headerbar button.toggle {
@@ -44,30 +58,77 @@ headerbar menubutton > button, headerbar splitbutton > button, headerbar splitbu
 }
 headerbar button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):hover { background: color-mix(in srgb, currentColor 10%, var(--linacos-pill)); }
 headerbar button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):checked { background: color-mix(in srgb, currentColor 16%, var(--linacos-pill)); }
-headerbar .linked, headerbar splitbutton { border-radius: 99px; background: var(--linacos-pill); box-shadow: var(--linacos-lift); }
-headerbar .linked > button, headerbar .linked > menubutton > button, headerbar splitbutton > button, headerbar splitbutton > menubutton > button { background: none; box-shadow: none; }
 headerbar .title { font-weight: 700; }
 
-/* The list at the side floats in the window. */
-.sidebar-pane { margin: 8px 0 8px 8px; border-radius: 14px; background: var(--linacos-side); box-shadow: var(--linacos-lift); }
-.sidebar-pane headerbar { min-height: 44px; }
+/* What belongs together shares one pill: back and forward, a button with its menu, the pages of a window.
+   The long row of :not() outranks the rules above, or each button in it draws a pill of its own on top. */
+headerbar .linked, headerbar splitbutton, headerbar viewswitcher, .nautilus-window headerbar .start stack > widget > box { border-radius: 99px; background: var(--linacos-pill); box-shadow: var(--linacos-lift); }
+headerbar .linked > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked), headerbar .linked > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked), headerbar splitbutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked), headerbar splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked),
+headerbar viewswitcher > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked), .nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover) { background: none; }
+headerbar .linked > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar .linked > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar splitbutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar viewswitcher > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), .nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize) { box-shadow: none; }
+headerbar .linked > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:first-child), headerbar .linked > menubutton:not(:first-child) > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(.circular):not(.card), .nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+headerbar .linked > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:last-child), headerbar .linked > menubutton:not(:last-child) > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize), headerbar splitbutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(.circular):not(.card):not(:last-child), .nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Files puts 6px between the two. A short line parts them, as it does a button from its menu. */
+.nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):first-child { margin: 0 -3px 0 0; }
+.nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):last-child { margin: 0 0 0 -3px; }
+.nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):last-child:not(:hover), headerbar splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: linear-gradient(var(--linacos-split), var(--linacos-split)) 0 50% / 1px 16px no-repeat; }
+headerbar splitbutton > separator { min-width: 0; margin: 0; }
+headerbar viewswitcher { padding: 2px; }
+/* The menu at the end of the path is a round button inside its field. */
+.nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize) { min-width: 20px; min-height: 20px; margin: 3px; border-radius: 99px; box-shadow: none; }
+.nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; }
+
+/* Tables lie on the window, also those that an app gives a colour of its own. */
+columnview, columnview > listview { background: none; }
+
+/* The list at the side is a pane of frosted glass. The shell blurs what is behind the window, so the
+   window itself paints nothing, and everything in it but that pane does. */
+/* Only libadwaita sets --dim-opacity. Apps without it have no such pane, so their window stays solid. */
+window.csd:not(.ptyxis-window) { background: rgb(from var(--window-bg-color, @theme_bg_color) r g b / max(0%, 100% - 100 * var(--dim-opacity, 0%))); }
+window.csd:not(.ptyxis-window) > *:not(dialog-host):not(popover):not(tooltip), window.csd:not(.nautilus-window):not(.ptyxis-window) > dialog-host > widget > widget > *:not(navigation-split-view):not(overlay-split-view):not(toastoverlay),
+window.csd:not(.ptyxis-window) > dialog-host > widget > widget > toastoverlay > *:not(navigation-split-view):not(overlay-split-view),
+navigation-split-view > navigation-view, overlay-split-view > widget:not(.sidebar-pane) { background-color: var(--window-bg-color, @theme_bg_color); }
+.content-pane { background-color: var(--window-bg-color, @theme_bg_color); }
+.nautilus-window .content-pane { background-color: var(--view-bg-color); }
+.sidebar-pane {
+  --linacos-bg: var(--window-bg-color, @theme_bg_color);
+  border: 6px solid var(--linacos-bg); border-right-width: 0; background-color: transparent;
+  background-image: radial-gradient(circle 14px at 100% 100%, transparent 96%, var(--linacos-bg)), radial-gradient(circle 14px at 0 100%, transparent 96%, var(--linacos-bg)),
+    radial-gradient(circle 14px at 100% 0, transparent 96%, var(--linacos-bg)), radial-gradient(circle 14px at 0 0, transparent 96%, var(--linacos-bg)), linear-gradient(var(--linacos-side), var(--linacos-side));
+  background-size: 14px 14px, 14px 14px, 14px 14px, 14px 14px, 100% 100%; background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0;
+  background-repeat: no-repeat; background-origin: padding-box; background-clip: padding-box;
+}
+.sidebar-pane:dir(rtl) { border-right-width: 6px; border-left-width: 0; }
+.nautilus-window .sidebar-pane { --linacos-bg: var(--view-bg-color); }
+.sidebar-pane > * { border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px var(--linacos-line); }
+.sidebar-pane headerbar { min-height: 40px; }
+.sidebar-pane headerbar > windowhandle > box { padding: 0 6px; }
+.sidebar-pane headerbar > windowhandle > box > widget > .start, .sidebar-pane headerbar > windowhandle > box > widget > .end { margin-top: 2px; margin-bottom: 2px; }
+.sidebar-pane headerbar button.image-button:not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; box-shadow: none; }
+.sidebar-pane separator { background: none; }
 .sidebar-pane windowcontrols.start { margin-left: 3px; }
 .navigation-sidebar > row, placessidebar row, .sidebar-pane listview > row { border-radius: 8px; min-height: 30px; }
-.navigation-sidebar > row:selected, placessidebar row:selected { background: color-mix(in srgb, currentColor 11%, transparent); }
+.navigation-sidebar > row:selected { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.nautilus-window .navigation-sidebar > row:selected { background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; }
+.nautilus-window .navigation-sidebar image { color: color-mix(in srgb, var(--accent-bg-color) 75%, currentColor); }
 
 /* Buttons, fields and switches. */
-button:not(.circular):not(.flat):not(.card):not(.close):not(.minimize):not(.maximize) { border-radius: 99px; }
+button:not(.circular):not(.flat):not(.card):not(.background-preview-button):not(.close):not(.minimize):not(.maximize) { border-radius: 99px; }
 entry, spinbutton, .linked:not(.vertical) > entry { border-radius: 9px; }
 entry.search, searchbar entry, headerbar entry { border-radius: 99px; }
 switch { min-width: 46px; min-height: 22px; border-radius: 99px; padding: 2px; }
 switch > slider { min-width: 26px; min-height: 18px; border-radius: 99px; margin: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
 .boxed-list, .boxed-list-separate, .card { border-radius: 14px; }
-preferencesgroup .boxed-list { box-shadow: none; }
+preferencesgroup .boxed-list, preferencesgroup .card { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--linacos-line) 60%, transparent); }
+preferencesgroup .boxed-list > row:not(:last-child) { border-bottom-color: transparent; background-image: linear-gradient(var(--linacos-line), var(--linacos-line)); background-size: calc(100% - 24px) 1px; background-position: 50% 100%; background-repeat: no-repeat; }
+preferencesgroup > box > .header .heading { font-size: 1.1em; }
 
 /* Menus, as the ones of the bar. */
-popover > contents { border-radius: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / 22%), 0 0 0 0.5px rgb(0 0 0 / 14%); border: none; }
+popover > contents { border-radius: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / 22%), 0 0 0 0.5px rgb(0 0 0 / 14%), inset 0 0 0 1px var(--linacos-line); border: none; }
 popover.menu > contents { border-radius: 12px; padding: 5px; }
 popover.menu modelbutton { min-height: 24px; padding: 0 11px; border-radius: 7.5px; }
+/* A menu opens with nothing chosen. */
+popover.menu modelbutton:not(:hover):not(:focus-visible) { background: none; }
 popover.menu modelbutton:hover, popover.menu modelbutton:focus-visible { background: #007aff; color: white; outline: none; }
 popover.menu modelbutton:hover accelerator { color: white; opacity: 1; }
 popover.menu separator { margin: 5px 11px; }

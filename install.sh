@@ -47,20 +47,23 @@ org.gnome.desktop.interface gtk-theme
 org.gnome.desktop.interface icon-theme
 org.gnome.desktop.interface accent-color
 org.gnome.desktop.interface enable-hot-corners
-org.gnome.shell disable-user-extensions"
+org.gnome.shell disable-user-extensions
+org.gnome.nautilus.icon-view default-zoom-level"
 mkdir -p "$data/linacos"
-if [ ! -f "$before" ]; then
-    while read -r schema key; do
-        echo "$schema $key $(gsettings get "$schema" "$key")"
-    done <<< "$keys" > "$before.part"
-    mv "$before.part" "$before"
-fi
-gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+touch "$before"
+while read -r schema key; do
+    if ! grep -q "^$schema $key " "$before" && now=$(gsettings get "$schema" "$key" 2>/dev/null); then
+        echo "$schema $key $now" >> "$before"
+    fi
+done <<< "$keys"
+gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
 gsettings set org.gnome.desktop.interface font-name 'Inter Variable 10'
 gsettings set org.gnome.desktop.interface accent-color blue
 # Only in a corner of the screen does the pointer belong to the menu there.
 gsettings set org.gnome.desktop.interface enable-hot-corners false
-# Yaru is Ubuntu's own look. Its blue one has the folders of a Mac.
+# Folders as large as in Finder. Files may not be there.
+gsettings set org.gnome.nautilus.icon-view default-zoom-level medium 2>/dev/null || true
+# Yaru is Ubuntu's own look.
 for key in gtk-theme icon-theme; do
     case $(gsettings get org.gnome.desktop.interface $key) in
     *-dark\') name=Yaru-blue-dark ;;
@@ -70,6 +73,28 @@ for key in gtk-theme icon-theme; do
         gsettings set org.gnome.desktop.interface $key $name
     fi
 done
+
+# Our folders lie over Yaru's under the same names, so they stay when dark mode changes the theme.
+icons=$data/icons
+# Icons that were there under these names come back with uninstall.sh.
+if [ ! -d "$data/linacos/icons" ]; then
+    mkdir "$data/linacos/icons"
+    for name in Yaru Yaru-blue Yaru-blue-dark; do
+        [ ! -d "$icons/$name" ] || cp -a "$icons/$name" "$data/linacos/icons/"
+    done
+fi
+for name in Yaru-blue Yaru-blue-dark; do
+    for size in 16x16 24x24 32x32 48x48 256x256; do
+        for to in "$icons/$name/$size/places" "$icons/$name/$size@2x/places"; do
+            mkdir -p "$to"
+            cp --remove-destination "$here"/apps/icons/places/*.svg "$to"
+            for same in folder-open inode-directory; do
+                cp --remove-destination "$here/apps/icons/places/folder.svg" "$to/$same.svg"
+            done
+        done
+    done
+done
+cp -r --remove-destination "$here/apps/icons/Yaru" "$icons"
 
 for v in 3 4; do
     css=$config/gtk-$v.0/gtk.css

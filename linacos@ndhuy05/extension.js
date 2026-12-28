@@ -12,6 +12,7 @@ import {Bar} from './parts/bar.js';
 import {Level, openControl} from './parts/control.js';
 import {Dock} from './parts/dock.js';
 import {openFinder, stopFinder} from './parts/finder.js';
+import {Frost} from './parts/frost.js';
 import {Gnome} from './parts/gnome.js';
 import {Lock} from './parts/lock.js';
 import {openMission, Swipe} from './parts/mission.js';
@@ -59,6 +60,7 @@ export default class LinacOS extends Extension {
         this.running = true;
         startApps();
         this.gnome = new Gnome(this);
+        this.frost = new Frost();
         this.bar = new Bar(this);
         this.dock = new Dock(this);
         this.level = new Level();
@@ -72,7 +74,7 @@ export default class LinacOS extends Extension {
             return;
         this.running = false;
         closeSheet(0);
-        for (const part of ['swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'gnome']) {
+        for (const part of ['swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'frost', 'gnome']) {
             this.#end(() => this[part]?.destroy());
             this[part] = null;
         }

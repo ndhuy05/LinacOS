@@ -63,7 +63,7 @@ near(look('dock', false, 0.5).light[0], 0.73, 1e-9, 'dock light');
 near(look('dock', true, 0).light[0], 0.94, 1e-9, 'dock at its clearest');
 near(look('menu', false, 1).own[0], 0.90, 1e-9, 'menu almost solid');
 near(look('tile', false, 0).blur, 0.4, 1e-9, 'clear tiles hardly blur');
-for (const make of ['dock', 'switcher', 'tile', 'menu', 'dialog', 'label', 'note', 'field', 'night']) {
+for (const make of ['dock', 'switcher', 'tile', 'menu', 'dialog', 'label', 'note', 'field', 'night', 'side']) {
     for (const dark of [false, true]) {
         const l = [0, 0.25, 0.5, 0.75, 1].map(s => look(make, dark, s).light[0]);
         same(l.every((v, i) => !i || v < l[i - 1]), true, `${make} gets more solid`);

@@ -21,7 +21,7 @@ drop disabled-extensions $id
 
 if [ -f "$before" ]; then
     while read -r schema key value; do
-        gsettings set "$schema" "$key" "$value"
+        gsettings set "$schema" "$key" "$value" || echo "Could not put back $key, its app may be gone." >&2
     done < "$before"
 fi
 for v in 3 4; do
@@ -33,6 +33,17 @@ for v in 3 4; do
     fi
     rmdir "$config/gtk-$v.0" 2>/dev/null || true
 done
+icons=$data/icons
+for name in folder{,-documents,-download,-music,-open,-pictures,-publicshare,-remote,-templates,-videos} inode-directory user-desktop user-home; do
+    rm -f "$icons"/Yaru-blue{,-dark}/*/places/$name.svg
+done
+rm -f "$icons"/Yaru/scalable/{actions/{open-menu,view-more,view-list,document-open-recent},places/{folder-documents,folder-download},org.gnome.Nautilus/network-computer,ui/pan-down}-symbolic.svg
+find "$icons"/Yaru{,-blue,-blue-dark} -type d -empty -delete 2>/dev/null || true
+if [ -d "$data/linacos/icons" ]; then
+    mkdir -p "$icons"
+    cp -a --update=none "$data/linacos/icons/." "$icons"
+    rmdir "$icons" 2>/dev/null || true
+fi
 # The shell lets go of the extension before its files leave.
 sleep 1
 own reset-recursively

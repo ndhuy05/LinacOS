@@ -1,0 +1,59 @@
+// Frosted glass behind the side lists of app windows. apps/gtk-4.css leaves a hole for it there.
+import Clutter from 'gi://Clutter';
+import Meta from 'gi://Meta';
+
+import {env} from '../lib/env.js';
+import {Glass} from '../lib/glass.js';
+
+// As wide as a side list gets, with room for its blur. What lies under the rest of a window is never seen.
+const WIDE = 360, RADIUS = 20;
+
+const thin = (actor, glass, opacity) => actor.get_children().forEach(c => c !== glass && (c.opacity = opacity));
+
+export class Frost {
+    constructor() {
+        this.panes = new Map();
+        this.made = global.display.connect('window-created', (_, win) => this.add(win));
+        global.get_window_actors().forEach(a => this.add(a.meta_window));
+        this.unwatch = env.watch(() => this.panes.forEach(p => p.fit()));
+    }
+
+    add(win) {
+        const actor = win.get_compositor_private();
+        // Only GTK tells this name, and only its windows wear our style.
+        if (!actor || this.panes.has(actor) || win.get_window_type() !== Meta.WindowType.NORMAL)
+            return;
+        const glass = new Glass();
+        actor.insert_child_at_index(glass, 0);
+        const fit = () => {
+            const frame = win.get_frame_rect(), whole = win.get_buffer_rect(), u = env.unit;
+            const w = Math.min(frame.width / u, WIDE);
+            const right = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
+            glass.set_position(frame.x - whole.x + (right ? frame.width - w * u : 0), frame.y - whole.y);
+            glass.visible = Boolean(win.gtk_application_id) && !win.is_fullscreen();
+            // The shell does not draw what lies under solid parts of a window. The glass would then
+            // blur what stood there before. A hair of transparency makes it draw all.
+            thin(actor, glass, glass.visible ? 254 : 255);
+            glass.set([{make: 'side', x: 0, y: 0, w, h: frame.height / u, r: win.is_maximized() ? 0 : RADIUS, round: true}]);
+        };
+        const ids = ['size-changed', 'notify::gtk-application-id'].map(s => win.connect(s, fit));
+        const gone = actor.connect('destroy', () => {
+            ids.forEach(id => win.disconnect(id));
+            this.panes.delete(actor);
+        });
+        this.panes.set(actor, {fit, undo() {
+            ids.forEach(id => win.disconnect(id));
+            actor.disconnect(gone);
+            thin(actor, glass, 255);
+            glass.destroy();
+        }});
+        fit();
+    }
+
+    destroy() {
+        this.unwatch();
+        global.display.disconnect(this.made);
+        this.panes.forEach(p => p.undo());
+        this.panes.clear();
+    }
+}
