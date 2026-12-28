@@ -21,6 +21,7 @@ import {ownIcon} from '../lib/signs.js';
 import {Spring} from '../lib/spring.js';
 import {now, windowsOf} from '../lib/windows.js';
 import {actionsOf, closeAll, LINE, openMenu, r} from './menus.js';
+import {Peek} from './peek.js';
 
 const GAP = 3.7, END = 7.5, BELOW = 5.2, LARGEST = 1.7;
 const HOP_MS = 650, HOPS = 14;
@@ -48,6 +49,12 @@ class Dock {
         Main.layoutManager.addChrome(this.strut, {affectsStruts: true, trackFullscreen: true});
         Main.layoutManager.addChrome(this.edge, {trackFullscreen: true});
         this.mover = new Mover(this.root, dt => this.step(dt));
+        this.peek = new Peek(i => this.above(i), () => {
+            this.hideSoon(400);
+            this.mover.go();
+        });
+        // A full screen window hides the Dock.
+        this.root.connect('notify::visible', () => this.root.visible || this.peek.close());
         this.listen();
 
         this.trash = Gio.File.new_for_uri(TRASH);
@@ -143,6 +150,7 @@ class Dock {
                 i.hop.last = Math.min(i.hop.last, Math.floor(i.hop.ms / HOP_MS));
         }
         this.settle(first);
+        this.peek.again(this.items);
     }
 
     make(w, first) {
@@ -262,6 +270,9 @@ class Dock {
             this.pointer = this.last = x;
             this.swell.to(env.settings.get_boolean('magnify') ? 1 : 0);
             this.over = this.itemAt(x);
+            // Above the icon it is on its way to the pictures.
+            if (!this.held && (!this.peek.item || y >= this.tipOf(this.over ?? {})))
+                this.peek.point(this.over);
             this.mover.go();
             return Clutter.EVENT_PROPAGATE;
         };
@@ -277,6 +288,7 @@ class Dock {
         });
         hit.connect('button-press-event', (_, e) => {
             const item = this.itemAt(at(e)[0]);
+            this.peek.close();
             if (!item)
                 return Clutter.EVENT_PROPAGATE;
             if (e.get_button() === 3) {
@@ -322,6 +334,7 @@ class Dock {
     leave() {
         this.pointer = null;
         this.over = null;
+        this.peek.point(null);
         if (this.held)
             this.held.item.pic.opacity = 255;
         this.held = null;
@@ -335,7 +348,7 @@ class Dock {
             return;
         this.unhide?.();
         this.unhide = later(ms, () => {
-            if (this.hides && this.pointer === null && !this.drag) {
+            if (this.hides && this.pointer === null && !this.drag && !this.peek.item) {
                 this.slide.to(this.away);
                 this.mover.go();
             }
@@ -440,6 +453,12 @@ class Dock {
         this.mover.go();
     }
 
+    /** Where the pictures of its windows go: clear of the icon at its largest. */
+    above(item) {
+        const {x, y, w, h} = this.screen, icon = this.base - this.size * (env.settings.get_boolean('magnify') ? LARGEST : 1);
+        return {middle: x + item.x.end, left: x + 8, right: x + w - 8, foot: y + h - this.room + Math.min(this.top, icon) - 10};
+    }
+
     tipOf(item) {
         return Math.min(this.base - this.size * (item.scale ?? 1) * 0.9, this.top);
     }
@@ -505,7 +524,7 @@ class Dock {
     }
 
     drawName() {
-        const item = this.drag || this.held ? null : this.over;
+        const item = this.drag || this.held || this.peek.item ? null : this.over;
         if (item !== this.named) {
             this.named = item;
             this.name.destroy_all_children();
@@ -533,6 +552,7 @@ class Dock {
         this.unwatch();
         this.soon?.();
         this.unhide?.();
+        this.peek.destroy();
         this.mover.stop();
         this.bin?.cancel();
         this.signals.forEach(([o, id]) => o.disconnect(id));

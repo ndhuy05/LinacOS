@@ -2,7 +2,7 @@
 import System from 'system';
 import {evaluate} from '../linacos@ndhuy05/lib/calc.js';
 import {score, best} from '../linacos@ndhuy05/lib/search.js';
-import {arrange, columns, month} from '../linacos@ndhuy05/lib/layout.js';
+import {arrange, columns, month, strip} from '../linacos@ndhuy05/lib/layout.js';
 import {factor, place} from '../linacos@ndhuy05/lib/lens.js';
 import {look, corner} from '../linacos@ndhuy05/lib/look.js';
 import {tile} from '../linacos@ndhuy05/lib/tile.js';
@@ -83,6 +83,10 @@ const px = (n, f) => {
 };
 const at = (p, n, x, y) => [...p.slice((Math.floor(y * n) * n + Math.floor(x * n)) * 4, (Math.floor(y * n) * n + Math.floor(x * n)) * 4 + 4)];
 const red = [255, 0, 0, 255], none = [0, 0, 0, 0];
+const wall = strip([[1920, 1080], [360, 616], [100, 60]], 1000);
+same(wall.map(c => [c.x, c.w, c.pic.w, c.pic.h].map(Math.round)), [[0, 252, 232, 131], [252, 140, 77, 132], [392, 140, 100, 60]], 'small pictures: a wide, a high and a tiny window');
+const crowd = strip(Array(12).fill([1920, 1080]), 1000);
+same([Math.round(crowd[11].x + crowd[11].w), crowd.every(c => c.pic.w > 0 && c.pic.x >= c.x && c.pic.x + c.pic.w <= c.x + c.w)], [1000, true], 'many small pictures stay on the screen');
 const disc = tile(px(64, (x, y) => Math.hypot(x - .5, y - .5) < .5 ? red : none), 64, 100, false);
 same([at(disc, 100, .5, .5), at(disc, 100, .02, .02)[3], at(disc, 100, .5, .12).slice(0, 3).every(v => v > 230)], [red, 0, true], 'a disc gets a white tile');
 const card = tile(px(64, () => red), 64, 100, false);

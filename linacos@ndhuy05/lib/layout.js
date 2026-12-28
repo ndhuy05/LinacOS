@@ -43,3 +43,16 @@ export function arrange(sizes, area, gap, below) {
 
 /** Day of the week of the first of the month (Sunday is 0), and how many days it has. */
 export const month = (year, m) => [new Date(year, m - 1, 1).getDay(), new Date(year, m, 0).getDate()];
+
+/** Small pictures of windows of these [width, height] beside each other: the cell and the picture of each, in at most `wide`. */
+export function strip(sizes, wide) {
+    const [W, H, AIR, LEAST] = [232, 132, 20, 120];
+    const cells = sizes.map(([w, h]) => Math.max(w * Math.min(W / w, H / h, 1), LEAST) + AIR);
+    const k = Math.min(wide / cells.reduce((sum, c) => sum + c, 0), 1);
+    let end = 0;
+    return sizes.map(([w, h], i) => {
+        const x = end, cell = cells[i] * k, s = Math.min((cell - AIR) / w, H * k / h, 1);
+        end += cell;
+        return {x, w: cell, high: H * k, pic: {x: x + (cell - w * s) / 2, y: (H * k - h * s) / 2, w: w * s, h: h * s}};
+    });
+}
