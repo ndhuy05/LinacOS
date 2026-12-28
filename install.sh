@@ -65,7 +65,12 @@ gsettings set org.gnome.desktop.interface enable-hot-corners false
 gsettings set org.gnome.nautilus.icon-view default-zoom-level medium 2>/dev/null || true
 # Yaru is Ubuntu's own look.
 for key in gtk-theme icon-theme; do
-    case $(gsettings get org.gnome.desktop.interface $key) in
+    now=$(gsettings get org.gnome.desktop.interface $key)
+    # Icons from another set are the person's own choice.
+    if [ $key = icon-theme ] && [[ $now != "'Yaru"* ]]; then
+        continue
+    fi
+    case $now in
     *-dark\') name=Yaru-blue-dark ;;
     *) name=Yaru-blue ;;
     esac
