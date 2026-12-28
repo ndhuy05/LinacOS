@@ -63,7 +63,7 @@ export const quick = {
     /** The networks in reach, the best first, as {name, active, join}. */
     get networks() {
         return [...this.wifi?._items?.values() ?? []].flatMap(device => [...device._itemSorter ?? []].filter(i => i.visible && i.network.name).map(i => ({
-            name: i.network.name, active: i.network.is_active, join: () => i.activate(global.get_current_time()),
+            name: i.network.name, active: i.network.is_active, join: () => i.activate(null),
         })));
     },
     /** Hides what GNOME keeps in the bar, except what tells that something listens or watches. */
