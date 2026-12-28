@@ -80,7 +80,9 @@ export function openMission(shell) {
         const title = win.get_title() || app?.get_name() || '';
         const w = Math.min(Math.ceil(measure(title, 13, MEDIUM)[0]) + 54, Math.max(to.w, 200));
         const [x, y] = [Math.round(to.x + (to.w - w) / 2), Math.round(to.y + to.h + 10)];
-        glass.set([{make: 'menu', ...rect(x, y, w, 28), r: 14, round: true}], 'menu');
+        // Its own place decides on which screens it is drawn.
+        glass.set_position(x * u, y * u);
+        glass.set([{make: 'menu', ...rect(0, 0, w, 28), r: 14, round: true}], 'menu');
         appIcon(body, app, rect(x + 7, y + 1, 26, 26));
         text(body, title, rect(x + 38, y, w - 50, 28), 13, MEDIUM, inks('menu').text);
     };

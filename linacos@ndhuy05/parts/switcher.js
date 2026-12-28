@@ -24,7 +24,7 @@ export class Switcher {
         let apps = system().get_running().filter(a => windowsOf(a).length);
         if (!apps.length)
             return;
-        const {primaryMonitor: m} = Main.layoutManager, u = env.unit;
+        const {currentMonitor: m} = Main.layoutManager, u = env.unit;
         const [mx, my, mw, mh] = [m.x, m.y, m.width, m.height].map(v => v / u);
         const ink = inks('switcher');
         const hold = mask & ~Clutter.ModifierType.SHIFT_MASK;
@@ -32,9 +32,9 @@ export class Switcher {
         let pick = 0, z, w, h;
 
         const sheet = new Sheet({
-            name: 'switcher', x: 0, y: 0, fade: 110, shade: 'switcher',
+            name: 'switcher', x: mx, y: my, fade: 110, shade: 'switcher',
             over(x, y, inside) {
-                const i = inside ? Math.floor((x - left() - 21 * z) / (134 * z)) : -1;
+                const i = inside ? Math.floor((x - mx - left() - 21 * z) / (134 * z)) : -1;
                 if (apps[i] && i !== pick)
                     choose(i);
                 return Clutter.EVENT_STOP;
@@ -56,18 +56,18 @@ export class Switcher {
                 return true;
             },
         });
-        const left = () => (mw - w) / 2 + mx;
+        const left = () => (mw - w) / 2;
         const draw = () => {
             const n = apps.length;
             z = Math.min(1, (mw - 40) / (134 * n + 42));
             [w, h] = [(134 * n + 42) * z, 176 * z];
             const {body} = sheet;
             body.destroy_all_children();
-            put(body, rect(Math.round(left()), Math.round(my + (mh - h) / 2), w, h));
+            put(body, rect(Math.round(mx + left()), Math.round(my + (mh - h) / 2), w, h));
             sheet.lit = fill(body, rect(0, 0, 120 * z, 120 * z), 33 * z, ink.dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.25]);
             apps.forEach((app, i) => appIcon(body, app, rect((24 + 134 * i) * z, 24 * z, 128 * z, 128 * z)));
             sheet.label = box(body, rect(0, 0, 0, 0));
-            const at = rect(left(), my + (mh - h) / 2, w, h);
+            const at = rect(left(), (mh - h) / 2, w, h);
             sheet.set([{make: 'switcher', ...at, r: 56 * z}], 'switcher');
         };
         const choose = i => {
