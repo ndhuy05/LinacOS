@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import {env} from './env.js';
 import {put} from './draw.js';
+import {TILE} from './tile.js';
 
 export const FILES = 'org.gnome.Nautilus.desktop';
 const VERSION = 1;
@@ -99,8 +100,10 @@ function tileOf(gicon) {
 /** The icon of a program in `r`, which includes the air around its tile. */
 export function appIcon(parent, app, r, size = r.w) {
     const gicon = app?.get_icon?.() ?? app ?? new Gio.ThemedIcon({name: 'application-x-executable'});
-    const i = new St.Icon({icon_size: Math.ceil(size), gicon});
-    const tile = tileOf(gicon);
+    // Icons from another set are the person's own choice: whole, and as large as a tile.
+    const plain = !env.desktop.get_string('icon-theme').startsWith('Yaru');
+    const i = new St.Icon({icon_size: Math.ceil(size * (plain ? TILE : 1)), gicon});
+    const tile = plain ? null : tileOf(gicon);
     if (tile && !failed.has(tile[1])) {
         const [from, to] = tile;
         const show = path => (i.gicon = Gio.FileIcon.new(Gio.File.new_for_path(path)));
