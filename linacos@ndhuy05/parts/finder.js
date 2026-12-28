@@ -163,10 +163,18 @@ export function openFinder(shell, apps) {
     typed.connect('cursor-changed', caret);
     typed.connect('notify::allocation', caret);
     typed.connect('key-press-event', (_, e) => keys(e.get_key_symbol()) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE);
-    typed.connect('text-changed', () => {
-        hint.visible = !typed.text;
+    // Vietnamese and other input methods compose a word before it counts as text. Only the layout has it all.
+    let said = '';
+    const read = () => {
+        const now = typed.get_layout().get_text();
+        if (now === said)
+            return;
+        said = now;
+        hint.visible = !said;
         ask();
-    });
+    };
+    typed.connect('text-changed', read);
+    typed.connect('cursor-changed', read);
 
     const clip = put(new St.Widget({clip_to_allocation: true}), whole(rect(0, field + gap, w, 0)), body);
     const list = put(new St.Widget(), rect(0, 0, w, 10), clip);
@@ -183,7 +191,7 @@ export function openFinder(shell, apps) {
     const choose = i => {
         pick = Math.min(Math.max(i, 0), items.length - 1);
         // Apps show where the keyboard is only once it is used.
-        lit.visible = items.length > 0 && (!apps || Boolean(typed.text) || i > 0);
+        lit.visible = items.length > 0 && (!apps || Boolean(said) || i > 0);
         if (!items.length)
             return;
         const r = place(pick);
@@ -210,7 +218,7 @@ export function openFinder(shell, apps) {
         case Clutter.KEY_Tab: choose((pick + 1) % Math.max(items.length, 1)); return true;
         case Clutter.KEY_ISO_Left_Tab: choose((pick - 1 + items.length) % Math.max(items.length, 1)); return true;
         case Clutter.KEY_Left: case Clutter.KEY_Right:
-            if (!apps || typed.text)
+            if (!apps || said)
                 return false;
             choose(pick + (symbol === Clutter.KEY_Left ? -1 : 1));
             return true;
@@ -246,7 +254,7 @@ export function openFinder(shell, apps) {
         mover.go();
     };
     const ask = () => {
-        const query = typed.text.trim();
+        const query = said.trim();
         wait?.();
         others.stop();
         if (apps) {
