@@ -10,7 +10,7 @@ import Shell from 'gi://Shell';
 import {coglContext, createTarget, localToStage, RedrawCounter, RelaySet, SAMPLE_MARGIN, StageCopier, trackViewPaints, untrackViewPaints} from '../engine/backdrop.js';
 import {env} from './env.js';
 import {corner, look, SHADES} from './look.js';
-import {GLASS, HALF, SHADE} from './shader.js';
+import {GLASS, HALF, SHADE, SIDE} from './shader.js';
 
 const COPY_REFRESH_MS = 260;
 const alive = new Set();
@@ -130,11 +130,21 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             return;
         const [x, y, w, h] = this._behind();
         const changed = this._relays.sync([x - SAMPLE_MARGIN, y - SAMPLE_MARGIN, w + 2 * SAMPLE_MARGIN, h + 2 * SAMPLE_MARGIN]);
-        const now = `${localToStage(this, x, y, x + w, y + h)} ${this.get_paint_opacity() > 0}`;
+        const now = `${localToStage(this, x, y, x + w, y + h)} ${this.get_paint_opacity() > 0} ${this._covers()}`;
         if (changed || now !== this._seen)
             this._relays.redrawArea();
         this._seen = now;
         this._copier.prune(this.peek_stage_views());
+    }
+
+    // The solid windows in front of a side list. What they hide is not drawn, so it is missing from the copy.
+    _covers() {
+        const places = [];
+        for (let a = this.get_parent(); a instanceof Meta.WindowActor; a = a.get_next_sibling()) {
+            if (a.mapped && a.get_last_child()?.opacity === 255)
+                places.push(localToStage(a, 0, 0, a.width, a.height), a.opacity);
+        }
+        return places;
     }
 
     vfunc_map() {
@@ -147,7 +157,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
         if (!this._panes.length || !fade)
             return;
         const ctx = coglContext();
-        base ??= {glass: pipeline(ctx, GLASS, 2), shade: pipeline(ctx, SHADE, 1), half: pipeline(ctx, HALF, 1)};
+        base ??= {glass: pipeline(ctx, GLASS, 2), side: pipeline(ctx, SIDE, 2), shade: pipeline(ctx, SHADE, 1), half: pipeline(ctx, HALF, 1)};
         const [x, y, w, h] = this._behind();
         const {copy, missed, spared} = this._copier.take(this, root, context, localToStage(this, x, y, x + w, y + h), false, this._redraws.count);
         // Something no relay follows may have changed in a frame that kept the old copy.
@@ -169,7 +179,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             n++;
             if (pen.from !== base[kind])
                 Object.assign(pen, {from: base[kind], p: base[kind].copy()});
-            if (kind === 'glass') {
+            if (kind !== 'shade') {
                 // The two copies whose pixels are about as large as the gaps in the blur.
                 const level = Math.min(Math.max(Math.log2(Math.max(numbers.blur, 0.01)) - 0.5, 0), 4), low = Math.min(Math.floor(level), 3);
                 const all = [copy.texture, ...copy.small.map(s => s.texture)];
@@ -188,7 +198,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
         for (const p of this._panes) {
             const l = look(p.make, env.dark, env.solid);
             const [radius, power] = p.round ? [p.r, 2] : corner(p.r, p.w, p.h);
-            draw('glass', grow(p, 1.5 + l.tail), {
+            draw(p.make === 'side' ? 'side' : 'glass', grow(p, 1.5 + l.tail), {
                 box: pixels(p), radius: radius * unit, power, light: l.light, own: l.own, dark: l.dark, most: l.most,
                 shine: l.shine, glow: l.glow, colour: l.colour, blur: l.blur * unit, tail: l.tail * unit,
             });

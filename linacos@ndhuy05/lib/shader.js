@@ -21,8 +21,7 @@ uniform float unit;
 uniform float fade;
 `;
 
-export const GLASS = {
-    declare: `${NUMBERS}
+const declare = points => `${NUMBERS}
 // How far outside a point is. With a power above 2 the corners start to bend earlier than a circle.
 float edge(vec2 p) {
     vec2 q = abs(p - box.xy - box.zw / 2.0) - box.zw / 2.0 + radius;
@@ -46,8 +45,8 @@ vec2 facing(vec2 p) {
 vec3 soft(vec2 at, float wide) {
     vec3 c = vec3(0.0);
     float all = 0.0;
-    for (int i = 0; i < 24; i++) {
-        float r = sqrt((float(i) + 0.5) / 24.0) * 2.0;
+    for (int i = 0; i < ${points}; i++) {
+        float r = sqrt((float(i) + 0.5) / ${points}.0) * 2.0;
         float w = exp(-r * r / 2.0);
         float turn = float(i) * 2.399963;
         vec2 uv = (at + vec2(cos(turn), sin(turn)) * r * wide) / size;
@@ -56,7 +55,10 @@ vec3 soft(vec2 at, float wide) {
     }
     return c / all;
 }
-`,
+`;
+
+export const GLASS = {
+    declare: declare(24),
     body: `
     vec2 p = area.xy + cogl_tex_coord_in[0].st * area.zw;
     float d = -edge(p);
@@ -83,6 +85,19 @@ vec3 soft(vec2 at, float wide) {
     float inside = clamp(d + 0.5, 0.0, 1.0);
     float black = (1.0 - inside) * line_ * clamp(dark.x + dark.y * side * sqrt(side), 0.0, 1.0);
     cogl_color_out = vec4(c * inside, inside + black) * fade;
+`,
+};
+
+/** Frost behind a side list: no rim, and so wide a blur that half the points do. It lies in every window. */
+export const SIDE = {
+    declare: declare(12),
+    body: `
+    vec2 p = area.xy + cogl_tex_coord_in[0].st * area.zw;
+    float inside = clamp(0.5 - edge(p), 0.0, 1.0);
+    vec3 c = soft(p, blur);
+    float grey = dot(c, vec3(0.299, 0.587, 0.114));
+    c = clamp(light.x * (grey + colour * (c - grey)) + own.x, 0.0, 1.0);
+    cogl_color_out = vec4(c * inside, inside) * fade;
 `,
 };
 

@@ -276,12 +276,11 @@ function windowReaches(actor, area) {
 // though; outside it the framebuffer still has the previous frame. So a copy
 // is taken only when the clip contains the whole rect, and reused otherwise.
 //
-// Where the stage cannot redraw part of a view (no buffer age), every frame's
-// clip is the whole view, and a video anywhere on a monitor would have every
-// glass on it copy and blur again on each of its frames. A redraw of a whole
-// view therefore takes a new copy only if a redraw was queued behind the glass
-// since the last one (see RedrawCounter).
-// How long a copy that whole-view redraws left alone may stay before it is taken again.
+// A clip may also hold the rect because of what is in front of it: a window that
+// grows over a glass, or, where the stage cannot redraw part of a view (no buffer
+// age), a video anywhere on the monitor. A new copy is therefore taken only if a
+// redraw was queued behind the glass since the last one (see RedrawCounter).
+// How long a copy may be spared like that before it is taken again.
 const SPARED_COPY_REFRESH_MS = 250;
 
 // An offscreen texture to render or blit into. A blit needs both sides fixed
@@ -357,11 +356,6 @@ export function untrackViewPaints() {
     freeing = 0;
 }
 
-// Whether the redraw clip is the whole of a view; no clip at all is an unclipped redraw.
-function coversView(clip, layout) {
-    return !clip || clip.contains_rectangle(layout) === Mtk.RegionOverlap.IN;
-}
-
 export class StageCopier {
     _copies = new Map();
     _serial = 0;
@@ -385,8 +379,8 @@ export class StageCopier {
      * draw with yet; the caller should get the rect redrawn in a later frame.
      * `fresh` is set when this paint took a new copy. With `keep`, the last
      * copy is drawn with even when the clip covers the rect. `redraws` is the
-     * owner's RedrawCounter count; with it, a redraw of the whole view keeps a
-     * copy nothing was redrawn behind, and `spared` is set.
+     * owner's RedrawCounter count; with it, a copy nothing was redrawn behind is
+     * kept, and `spared` is set.
      */
     take(actor, root, paintContext, stageRect, keep = false, redraws = -1) {
         const view = StageCopier.liveView(actor, paintContext);
@@ -436,7 +430,7 @@ export class StageCopier {
         }
         const nowUs = GLib.get_monotonic_time();
         if (copy?.rect && redraws >= 0 && copy.redraws === redraws && copy.rect.every((v, i) => v === rect[i]) &&
-            nowUs - copy.takenUs < SPARED_COPY_REFRESH_MS * 1000 && coversView(clip, layout)) {
+            nowUs - copy.takenUs < SPARED_COPY_REFRESH_MS * 1000) {
             return { copy, missed: false, fresh: false, spared: true };
         }
         const format = fb instanceof Cogl.Offscreen ? fb.get_texture().get_format() : null;
