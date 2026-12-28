@@ -30,13 +30,14 @@ export class Frost {
             const w = Math.min(frame.width / u, WIDE);
             const right = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
             glass.set_position(frame.x - whole.x + (right ? frame.width - w * u : 0), frame.y - whole.y);
-            glass.visible = Boolean(win.gtk_application_id) && !win.is_fullscreen();
+            // The window of the desktop icons becomes a desktop only after it is made.
+            glass.visible = Boolean(win.gtk_application_id) && win.get_window_type() === Meta.WindowType.NORMAL && !win.is_fullscreen();
             // The shell does not draw what lies under solid parts of a window. The glass would then
             // blur what stood there before. A hair of transparency makes it draw all.
             thin(actor, glass, glass.visible ? 254 : 255);
             glass.set([{make: 'side', x: 0, y: 0, w, h: frame.height / u, r: win.is_maximized() ? 0 : RADIUS, round: true}]);
         };
-        const ids = ['size-changed', 'notify::gtk-application-id'].map(s => win.connect(s, fit));
+        const ids = ['size-changed', 'notify::gtk-application-id', 'notify::window-type'].map(s => win.connect(s, fit));
         const gone = actor.connect('destroy', () => {
             ids.forEach(id => win.disconnect(id));
             this.panes.delete(actor);
