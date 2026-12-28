@@ -212,6 +212,8 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 - Windows that lie hidden behind an app are still drawn, because the glass needs them. That costs some work
   for the graphics card.
 - Turn LinacOS off without uninstalling it, and side lists stay see-through but lose their blur.
+- The brightness of a screen on a cable needs the program `ddcutil` (`sudo apt install ddcutil`) and a screen
+  that listens to it. Small signs of other programs, such as the keyboard language, are only on the main screen.
 - The right-click menu of the desktop icons is a window of Ubuntu's own and has no glass.
 - Windows cannot be dragged to another desktop in Mission Control, nor apps from Apps to the Dock.
 - The login screen can only copy a wallpaper that is one picture. One that changes with the time of day

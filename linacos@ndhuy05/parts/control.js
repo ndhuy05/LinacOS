@@ -13,6 +13,7 @@ import {box, EASE, fill, icon, inks, MEDIUM, press, put, rect, REGULAR, SEMI, te
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
+import {dial, forget} from '../lib/light.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
@@ -86,17 +87,37 @@ export function openControl(shell) {
         press(tile, rect(0, 0, r.w, r.h), 32, name, act, ink.hover);
         sign(tile, what, r.w / 2, r.h / 2, WHITE, ink.faint);
     };
+    const missing = tile => text(tile, 'Not available for this device', rect(17, LINE_AT - 9, 250, 18), 11, REGULAR, ink.dim);
     const line = (name, fillIn) => tile => {
         text(tile, name, rect(16, 9.5, 200, 17), 12.5, SEMI, WHITE);
         if (!fillIn(tile))
-            text(tile, 'Not available for this device', rect(17, LINE_AT - 9, 250, 18), 11, REGULAR, ink.dim);
+            missing(tile);
     };
     const light = tile => {
-        if (!quick.light?.visible)
-            return false;
-        sign(tile, 'dim', 23.4, LINE_AT, ink.dim);
-        sign(tile, 'bright', 267.5, LINE_AT, ink.dim);
-        tie(track(tile, 0, 37, 254, 'Display'), quick.light.slider);
+        const slider = value => {
+            sign(tile, 'dim', 23.4, LINE_AT, ink.dim);
+            sign(tile, 'bright', 267.5, LINE_AT, ink.dim);
+            return track(tile, value, 37, 254, 'Display');
+        };
+        // GNOME has one slider for the screens it can change, whichever one this is.
+        const screens = global.backend.get_monitor_manager().get_logical_monitors().find(l => l.get_number() === m.index)?.get_monitors() ?? [];
+        if (screens.some(s => s.get_backlight())) {
+            if (quick.light?.visible)
+                tie(slider(0), quick.light.slider);
+            return Boolean(quick.light?.visible);
+        }
+        let there = true;
+        tile.connect('destroy', () => (there = false));
+        dial(screens[0]?.get_connector(), found => {
+            if (!there)
+                return;
+            if (!found) {
+                missing(tile);
+                return;
+            }
+            const s = slider(found.value);
+            s.connect('notify::value', () => found.set(s.value));
+        });
         return true;
     };
     const sound = tile => {
@@ -218,6 +239,7 @@ export class Level {
             this.show(what, label, level, maxLevel);
         });
         way('hideAll', () => this.hide(0));
+        this.signal = Main.layoutManager.connect('monitors-changed', forget);
     }
 
     show(what, label, level, most = 1) {
@@ -270,6 +292,7 @@ export class Level {
     }
 
     destroy() {
+        Main.layoutManager.disconnect(this.signal);
         this.ways.clear();
         this.unhide?.();
         this.root?.destroy();

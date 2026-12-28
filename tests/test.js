@@ -8,6 +8,7 @@ import {look, corner} from '../linacos@ndhuy05/lib/look.js';
 import {tile} from '../linacos@ndhuy05/lib/tile.js';
 import {Spring} from '../linacos@ndhuy05/lib/spring.js';
 import {parse} from '../linacos@ndhuy05/lib/path.js';
+import {buses, level} from '../linacos@ndhuy05/lib/light.js';
 
 let failed = 0, passed = 0;
 const same = (got, want, what) => {
@@ -101,5 +102,24 @@ for (const [w, z] of [[18, .86], [26, 1], [17, 1]]) {
     same([s.x, ms < 1500, most < 1.05], [1, true, true], `spring ${w} ${z}`);
 }
 same(parse('M1 -2 L3.5 4 C1 2 3 4 5 6 Q1 1 2 2 Z').map(s => s.length), [3, 3, 7, 5, 1], 'path');
+const found = `Invalid display
+   I2C bus:          /dev/i2c-12
+   DRM connector:    card1-eDP-1
+   drm_connector_id: 507
+   Monitor:          AUO::
+
+Display 1
+   I2C bus:          /dev/i2c-17
+   DRM connector:    card2-HDMI-A-5
+   drm_connector_id: 0
+   Monitor:          GSM:LG ULTRAGEAR:1
+
+Display 2
+   I2C bus:          /dev/i2c-4
+   DRM connector:    card1-DP-2
+`;
+same([...buses(found)], [['HDMI-5', '17'], ['DP-2', '4']], 'screens that can be dimmed');
+same([...buses('')], [], 'no such screen');
+same([level('VCP 10 C 70 100\n'), level('VCP 10 ERR\n'), level('')], [[70, 100], null, null], 'how bright one is');
 print(`${passed} passed, ${failed} failed`);
 System.exit(failed ? 1 : 0);
