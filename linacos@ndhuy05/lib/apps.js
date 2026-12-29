@@ -108,30 +108,30 @@ function tileOf(gicon) {
     return [from, to];
 }
 
-// Icons from another set are the person's own choice: whole, and as large as a tile.
 const chosen = () => !env.desktop.get_string('icon-theme').startsWith('Yaru');
 // GNOME fills the gaps of a set from these.
 const has = name => {
     const file = theme.lookup_icon(name, 256, 0)?.get_filename(), from = /\/icons\/(Adwaita|gnome|hicolor)\//.exec(file)?.[1];
     return Boolean(file) && (!from || from === env.desktop.get_string('icon-theme'));
 };
-const whole = (gicon, size) => new St.Icon({icon_size: Math.ceil(size * TILE), gicon});
 
 /** The icon of Apps, Downloads or the trash, from the set the person chose or drawn here. */
 export function placeIcon(parent, kind, r, full = false) {
     const name = PLACES[kind === 'trash' && full ? 'full' : kind];
-    return chosen() && has(name) ? put(whole(new Gio.ThemedIcon({name}), r.w), r, parent) : ownIcon(parent, kind, r, full);
+    if (!chosen() || !has(name))
+        return ownIcon(parent, kind, r, full);
+    const gicon = new Gio.ThemedIcon({name});
+    return kind === 'apps' ? appIcon(parent, gicon, r) : put(new St.Icon({icon_size: Math.ceil(r.w * TILE), gicon}), r, parent);
 }
 
 /** The icon of a program in `r`, which includes the air around its tile. */
 export function appIcon(parent, app, r, size = r.w) {
-    const gicon = app?.get_icon?.() ?? app ?? new Gio.ThemedIcon({name: 'application-x-executable'});
-    if (chosen()) {
-        // Snaps name a file, which no set could replace. One snap may hold several programs: `libreoffice_writer.desktop`.
-        const snap = /^\/snap\/([^/]+)\//.exec(gicon.to_string())?.[1];
-        const name = snap && [app?.get_id?.().replace('.desktop', '').replace('_', '-'), snap].find(n => n && has(n));
-        return put(whole(name ? new Gio.ThemedIcon({name}) : gicon, size), r, parent);
-    }
+    let gicon = app?.get_icon?.() ?? app ?? new Gio.ThemedIcon({name: 'application-x-executable'});
+    // Snaps name a file, which no set could replace. One snap may hold several programs: `libreoffice_writer.desktop`.
+    const snap = chosen() && /^\/snap\/([^/]+)\//.exec(gicon.to_string())?.[1];
+    const name = snap && [app?.get_id?.().replace('.desktop', '').replace('_', '-'), snap].find(n => n && has(n));
+    if (name)
+        gicon = new Gio.ThemedIcon({name});
     const i = new St.Icon({icon_size: Math.ceil(size), gicon});
     const tile = tileOf(gicon);
     if (tile && !failed.has(tile[1])) {
