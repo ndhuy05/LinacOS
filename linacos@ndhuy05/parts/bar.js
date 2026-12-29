@@ -149,10 +149,10 @@ export class Bar {
         this.drawRight();
     }
 
-    // `kind` is `menu`, or the name of the panel that the place opens.
-    place(side, on, x, w, which, name, kind = 'menu') {
+    // `kind` is `menu`, or the name of the panel that the place opens. `lit` is how wide it lights up.
+    place(side, on, x, w, which, name, kind = 'menu', lit = w) {
         const actor = put(new St.Widget({reactive: true, accessible_name: name, accessible_role: Atk.Role.MENU}), rect(Math.round(x), 0, w, HIGH), side);
-        const back = fill(actor, rect(kind === 'menu' || w > 60 ? 0 : 2, 3, kind === 'menu' || w > 60 ? w : w - 4, HIGH - 6), 12, [...this.ink.slice(0, 3), 0.12]);
+        const back = fill(actor, rect((w - lit) / 2, 3, lit, HIGH - 6), 12, [...this.ink.slice(0, 3), 0.12]);
         back.visible = this.lit?.which === which && this.lit.on === on;
         const item = {actor, back, which, kind, side, on};
         const down = () => {
@@ -180,7 +180,7 @@ export class Bar {
     fillLeft({left, on}) {
         this.wipe(left);
         const logo = this.place(left, on, 10, 34, 'logo', 'System');
-        icon(logo, LOGO, rect(9, 7, 16, 16), this.ink);
+        icon(logo, LOGO, rect(7.5, 5.5, 19, 19), this.ink);
         let x = 43.5;
         for (const which of titles(this.app)) {
             const name = which === 'app' ? this.app?.get_name() ?? 'Desktop' : which;
@@ -200,33 +200,33 @@ export class Bar {
         this.wipe(right);
         const c = this.ink;
         let x = 0;
-        const add = (w, which, name, kind) => {
-            const actor = this.place(right, on, x, w, which, name, kind);
+        const add = (w, which, name, kind, lit = 45) => {
+            const actor = this.place(right, on, x, w, which, name, kind, lit);
             x += w;
             return actor;
         };
         const b = quick.battery;
         if (b) {
             const [level, plugged] = [b.Percentage / 100, b.State !== 2];
-            battery(add(40, 'battery', `Battery, ${Math.round(b.Percentage)}%`), 19, 15, level, plugged, !plugged && level <= 0.2 ? hex(0xff3b30) : c, c);
+            battery(add(43.5, 'battery', `Battery, ${Math.round(b.Percentage)}%`), 20.75, 15, level, plugged, !plugged && level <= 0.2 ? hex(0xff3b30) : c, c);
         }
         const {wifi, wired} = quick;
         if (wifi || wired?.visible) {
             const name = wifi?.icon_name ?? '';
             const signal = /signal-(\w+)/.exec(name)?.[1];
-            const spot = add(40, 'wifi', 'Network');
+            const spot = add(36.5, 'wifi', 'Network');
             if (wired?.checked && !(wifi?.checked && SIGNAL[signal]))
-                sign(spot, 'wired', 20, 15, c);
+                sign(spot, 'wired', 18.25, 15, c);
             else
-                waves(spot, 20, 15, wifi?.checked ? SIGNAL[signal] ?? 0 : 0, c);
+                waves(spot, 18.25, 15, wifi?.checked ? SIGNAL[signal] ?? 0 : 0, c);
         }
-        sign(add(40, 'search', 'Search', 'search'), 'search', 20, 15, c);
+        sign(add(32, 'search', 'Search', 'search'), 'search', 16, 15, c);
         sign(add(38.6, 'control', 'Control Center', 'control'), 'switches', 19.3, 15, c);
         const now = GLib.DateTime.new_now_local();
         const half = env.desktop.get_string('clock-format') === '12h';
         const words = `${now.format('%a %b %-e')}  ${now.format(half ? '%-l:%M %p' : '%H:%M')}`;
         const w = Math.round((measure(words, 12.5, MEDIUM)[0] + 21) * 2) / 2;
-        text(add(w, 'notes', words, 'notes'), words, rect(0, 0, w, HIGH), 12.5, MEDIUM, c, 'center');
+        text(add(w, 'notes', words, 'notes', w), words, rect(0, 0, w, HIGH), 12.5, MEDIUM, c, 'center');
         right.width = (x + 10) * env.unit;
         // GNOME puts the one in its own bar to the right itself.
         if (root)
