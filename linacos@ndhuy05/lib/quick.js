@@ -1,6 +1,7 @@
 // The switches of GNOME's own quick settings. They already know the state of everything, in the
 // person's language, so ours only show them in another form.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Ornament} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {env} from './env.js';
 
@@ -79,6 +80,18 @@ export const quick = {
         return [...this.wifi?._items?.values() ?? []].flatMap(device => [...device._itemSorter ?? []].filter(i => i.visible && i.network.name).map(i => ({
             name: i.network.name, active: i.network.is_active, join: () => i.activate(null),
         })));
+    },
+    /** Bluetooth devices that were paired, as {name, active, join}. */
+    get devices() {
+        return [...this.bluetooth?._deviceItems?.values() ?? []].filter(i => i.visible).map(i => ({
+            name: i._device.alias, active: i._device.connected, join: () => i.activate(null),
+        }));
+    },
+    /** Where sound can come out, as {name, active, join}. */
+    get outputs() {
+        return [...this.sound?._deviceItems?.values() ?? []].map(i => ({
+            name: i.label.text, active: i._ornament === Ornament.CHECK, join: () => i.activate(null),
+        }));
     },
     /** Hides what GNOME keeps in the bar, except what tells that something listens or watches. */
     strip() {

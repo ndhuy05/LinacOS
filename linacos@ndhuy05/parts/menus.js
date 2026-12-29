@@ -10,7 +10,7 @@ import {FILES, lookup, open, settings} from '../lib/apps.js';
 import {css, fill, icon, inks, measure, put, rect, REGULAR, text, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
-import {flip as press, quick} from '../lib/quick.js';
+import {flip as press, flipDark, quick} from '../lib/quick.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
 import {center, front, now, snap, type, windowsOf} from '../lib/windows.js';
@@ -23,9 +23,9 @@ const high = row => row.line ? LINE_ROW : ROW;
 
 /**
  * Opens a menu on the screen `on` at `x`, `y`, or with its foot at `y` and around `x` when it is `above` something.
- * `step(by)` goes to the menu beside it.
+ * `step(by)` goes to the menu beside it. It fades in over `ms`.
  */
-export function openMenu(rows, {on, x, y, above = false, step, over, outside, closed}) {
+export function openMenu(rows, {on, x, y, above = false, ms = 0, quiet, step, over, outside, closed}) {
     rows = rows.filter(Boolean).filter((row, i, all) => !row.line || all[i + 1] && !all[i + 1].line && all.slice(0, i).some(r => !r.line));
     const ink = inks('menu');
     const ticks = rows.some(row => row.check);
@@ -84,6 +84,7 @@ export function openMenu(rows, {on, x, y, above = false, step, over, outside, cl
         return rows.findIndex(row => py >= top && py < (top += high(row)));
     };
     const sheet = new Sheet({
+        quiet,
         name: 'menu', x, y, closed, outside, shade: 'menu', panes: [{make: 'menu', ...rect(0, 0, w, h), r: 12}],
         over(px, py, inside) {
             if (!inside && over?.(px, py))
@@ -138,7 +139,7 @@ export function openMenu(rows, {on, x, y, above = false, step, over, outside, cl
             p.inks.push([text(line, row.key, rect(w / 2, 0, w / 2 - 18, q.h), 12.5, REGULAR, ink.faint, 'right'), ink.faint]);
         parts.push(p);
     }
-    return sheet.open();
+    return sheet.open(ms);
 }
 
 const terminal = id => /terminal|ptyxis|console|kitty|alacritty|wezterm|xterm|tilix|ghostty/i.test(id);
@@ -258,7 +259,7 @@ export function rowsOf(which, app, shell) {
         ];
     }
     case 'wifi': {
-        const {wifi} = quick;
+        const wifi = quick.wifi?.visible ? quick.wifi : null;
         return [
             wifi && r('Wi-Fi', () => press(wifi), {check: wifi.checked}),
             LINE,
@@ -267,6 +268,32 @@ export function rowsOf(which, app, shell) {
             r('Network Settings', () => settings(wifi ? 'wifi' : 'network')),
         ];
     }
+    case 'bluetooth': {
+        const {bluetooth} = quick;
+        return [
+            bluetooth?.visible && r('Bluetooth', () => press(bluetooth), {check: bluetooth.checked}),
+            LINE,
+            ...bluetooth?.checked ? quick.devices.map(d => r(d.name, d.join, {check: d.active})) : [],
+            LINE,
+            r('Bluetooth Settings', () => settings('bluetooth')),
+        ];
+    }
+    case 'focus': return [
+        quick.focus && r('Do Not Disturb', () => press(quick.focus), {check: quick.focus.checked}),
+        LINE,
+        r('Notification Settings', () => settings('notifications')),
+    ];
+    case 'display': return [
+        quick.dark && r('Dark Mode', flipDark, {check: quick.dark.checked}),
+        quick.night?.visible && r('Night Light', () => press(quick.night), {check: quick.night.checked}),
+        LINE,
+        r('Display Settings', () => settings('display')),
+    ];
+    case 'sound': return [
+        ...quick.outputs.map(o => r(o.name, o.join, {check: o.active})),
+        LINE,
+        r('Sound Settings', () => settings('sound')),
+    ];
     }
     return [];
 }

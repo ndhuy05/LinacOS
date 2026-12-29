@@ -2,6 +2,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -9,14 +10,17 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {settings} from '../lib/apps.js';
-import {box, EASE, fill, icon, inks, MEDIUM, press, put, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
+import {box, EASE, fill, icon, inks, measure, MEDIUM, press, put, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {dial, forget} from '../lib/light.js';
+import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {openSheet, Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
+import {Spring} from '../lib/spring.js';
+import {openMenu, rowsOf} from './menus.js';
 
 const STEP = 76, AIR = 12, WIDE = 4 * STEP + AIR;
 const cell = (x, y, w, h) => rect(AIR + x * STEP, AIR + y * STEP, w * STEP - AIR, h * STEP - AIR);
@@ -35,7 +39,16 @@ function tie(slider, source) {
     slider.connect('drag-end', () => source.emit('drag-end'));
 }
 
-let fetched = null;
+let fetched = null, sized = {};
+
+/** How large a picture is, read once because the song is drawn again for every change. */
+function sizeOf(path) {
+    if (sized.path !== path) {
+        const [, w, h] = GdkPixbuf.Pixbuf.get_file_info(path);
+        sized = {path, w, h};
+    }
+    return sized;
+}
 
 /** Shows the picture of a song. One from the web is fetched first, so that nothing waits for it. */
 function cover(uri, show, art) {
@@ -73,30 +86,51 @@ export function openControl(shell) {
     const signals = [], cfg = env.settings;
     const wifi = quick.wifi?.visible || !quick.wired?.visible;
 
-    // With the name of what it is and whether it is on.
-    const pill = (r, what, name, toggle) => tile => {
-        const live = Boolean(toggle?.visible && toggle.reactive), on = live && toggle.checked;
-        const b = press(tile, rect(0, 0, r.w, r.h), 32, name, () => live && flip(toggle), ink.hover);
-        b.checked = on;
-        const disc = fill(tile, rect(14, 14, 36, 36), 18, on ? WHITE : [255, 255, 255, 0.24]);
-        sign(disc, what, 18, 18, on ? ink.accent : WHITE);
-        text(tile, name, rect(56, r.h / 2 - 16.5, r.w - 64, 16.5), 12.5, SEMI, WHITE);
-        text(tile, on ? toggle.subtitle || 'On' : live ? 'Off' : 'Not available', rect(56, r.h / 2, r.w - 64, 16.5), 11, MEDIUM, WHITE);
+    // The whole tile gives way, whichever part of it is pressed.
+    const button = (tile, r, radius, name, act) => {
+        const b = press(tile, r, radius, name, act, ink.hover);
+        b.connect('notify::pressed', () => bulge(views.indexOf(tile), b.pressed ? 1 : 0));
+        return b;
     };
-    const round = (r, what, name, act) => tile => {
-        press(tile, rect(0, 0, r.w, r.h), 32, name, act, ink.hover);
-        sign(tile, what, r.w / 2, r.h / 2, WHITE, ink.faint);
+    /** What there is to choose, in the place of the tile. */
+    const more = (r, which) => () => {
+        sheet.close();
+        openMenu(rowsOf(which, null, shell), {
+            on: m.index, x: sheet.x + r.x, y: sheet.y + r.y, ms: 200, quiet: true, closed: shell.bar.light('control'), outside: (x, y) => shell.bar.outside(x, y),
+        });
+    };
+
+    // With the name of what it is and whether it is on. Its sign switches it, the rest shows more.
+    const pill = (r, what, name, toggle, which) => tile => {
+        const live = Boolean(toggle?.visible && toggle.reactive), on = live && toggle.checked;
+        const state = on ? toggle.subtitle || 'On' : live ? 'Off' : 'Not available';
+        button(tile, rect(0, 0, r.w, r.h), 32, `${name}, ${state}`, more(r, which));
+        fill(tile, rect(14, 14, 36, 36), 18, on ? WHITE : [255, 255, 255, 0.24]);
+        const b = button(tile, rect(14, 14, 36, 36), 18, name, () => live && flip(toggle));
+        b.checked = on;
+        sign(b, what, 18, 18, on ? ink.accent : WHITE);
+        const wide = r.w - 64, lines = measure(state, 11, MEDIUM)[0] > wide ? 2 : 1;
+        text(tile, name, rect(56, r.h / 2 - 9.5 - 7 * lines, wide, 16.5), 12.5, SEMI, WHITE);
+        text(tile, state, rect(56, r.h / 2 + 7 - 7 * lines, wide, lines > 1 ? 28 : 16.5), 11, MEDIUM, WHITE, 'left', lines > 1);
+    };
+    const round = (r, what, name, act, on = false) => tile => {
+        if (on)
+            fill(tile, rect(0, 0, r.w, r.h), 32, WHITE);
+        button(tile, rect(0, 0, r.w, r.h), 32, name, act).checked = on;
+        sign(tile, what, r.w / 2, r.h / 2, on ? ink.accent : WHITE, ink.faint);
     };
     const missing = tile => text(tile, 'Not available for this device', rect(17, LINE_AT - 9, 250, 18), 11, REGULAR, ink.dim);
-    const line = (name, fillIn) => tile => {
+    const line = (r, name, fillIn, which) => tile => {
+        if (which)
+            button(tile, rect(0, 0, r.w, r.h), 25, `${name} Options`, more(r, which));
         text(tile, name, rect(16, 9.5, 200, 17), 12.5, SEMI, WHITE);
         if (!fillIn(tile))
             missing(tile);
     };
     const light = tile => {
         const slider = value => {
-            sign(tile, 'dim', 23.4, LINE_AT, ink.dim);
-            sign(tile, 'bright', 267.5, LINE_AT, ink.dim);
+            sign(tile, 'dim', 23.4, LINE_AT, WHITE);
+            sign(tile, 'bright', 267.5, LINE_AT, WHITE);
             return track(tile, value, 37, 254, 'Display');
         };
         // GNOME has one slider for the screens it can change, whichever one this is.
@@ -123,13 +157,12 @@ export function openControl(shell) {
     const sound = tile => {
         if (!quick.sound?.visible)
             return false;
-        sign(tile, 'quiet', 21, LINE_AT, ink.dim);
-        sign(tile, 'loud', 231, LINE_AT, ink.dim);
+        sign(tile, 'quiet', 21, LINE_AT, WHITE);
+        sign(tile, 'loud', 231, LINE_AT, WHITE);
         tie(track(tile, 0, 34, 214, 'Sound'), quick.sound.slider);
-        press(tile, rect(292 - 40, LINE_AT - 13, 26, 26), 13, 'Sound Settings', () => {
-            sheet.close();
-            settings('sound');
-        }, ink.hover);
+        const to = rect(292 - 40, LINE_AT - 13, 26, 26);
+        fill(tile, to, 13, [255, 255, 255, 0.2]);
+        button(tile, to, 13, 'Sound Output', more(at.sound, 'sound'));
         sign(tile, 'output', 292 - 27, LINE_AT, WHITE);
         return true;
     };
@@ -144,14 +177,24 @@ export function openControl(shell) {
     };
     const media = tile => {
         const all = quick.players, player = all.find(p => p.status === 'Playing') ?? all[0];
+        if (player?.app || player?._mprisProxy?.CanRaise)
+            button(tile, rect(0, 0, 140, 140), 32.9, 'Open Player', go(() => player.raise()));
         const art = fill(tile, rect(14, 14, 40, 40), 9, ink.hover);
-        if (player?.trackCoverUrl)
-            cover(player.trackCoverUrl, file => (art.style += `background-image: url("${file.get_uri()}"); background-size: cover;`), art);
+        if (player?.trackCoverUrl) {
+            cover(player.trackCoverUrl, file => {
+                // All of it, as wide or as high as there is room.
+                const {w, h} = sizeOf(file.get_path()), k = 40 / Math.max(w, h);
+                if (!(w > 0 && h > 0))
+                    return;
+                put(art, rect(14 + (40 - w * k) / 2, 14 + (40 - h * k) / 2, w * k, h * k));
+                art.style = `border-radius: ${Math.min(9, 0.225 * Math.min(w, h) * k)}px; background-image: url("${file.get_uri()}"); background-size: cover;`;
+            }, art);
+        }
         const artist = player?.trackArtists?.join(', ');
         const y = artist ? 62 : 71.5;
         text(tile, player?.trackTitle || 'Not Playing', rect(14, y, 112, 16.5), 12.5, SEMI, WHITE);
         if (artist)
-            text(tile, artist, rect(14, y + 16.5, 112, 16.5), 11, MEDIUM, WHITE);
+            text(tile, artist, rect(14, y + 16.5, 112, 16.5), 11, MEDIUM, ink.dim);
         const buttons = [
             ['back', 'Previous', player?.canGoPrevious, () => player.previous()],
             [player?.status === 'Playing' ? 'pause' : 'play', 'Play or Pause', Boolean(player), () => player.playPause()],
@@ -160,7 +203,7 @@ export function openControl(shell) {
         buttons.forEach(([what, name, live, act], i) => {
             const x = 70 - 56.8 + i * 40.8;
             if (live)
-                press(tile, rect(x, 95, 32, 32), 16, name, act, ink.hover);
+                button(tile, rect(x, 95, 32, 32), 16, name, act);
             sign(tile, what, x + 16, 111, live ? WHITE : i === 1 ? ink.dim : ink.faint, undefined, i === 1 ? 1 : 0.9);
         });
     };
@@ -168,43 +211,69 @@ export function openControl(shell) {
     const capsule = (r, f) => ({r, radius: r.h / 2, draw: f(r)});
     const at = {
         net: cell(0, 0, 2, 1), blue: cell(0, 1, 2, 1), night: cell(0, 2, 2, 1), focus: cell(2, 3, 2, 1),
-        windows: cell(2, 2, 1, 1), cast: cell(3, 2, 1, 1), half: cell(0, 3, 1, 1), dock: cell(1, 3, 1, 1),
+        windows: cell(2, 2, 1, 1), cast: cell(3, 2, 1, 1), half: cell(0, 3, 1, 1), shot: cell(1, 3, 1, 1),
+        display: cell(0, 4, 4, 1), sound: cell(0, 5, 4, 1), glass: cell(0, 6, 4, 1),
     };
     const go = act => () => {
         sheet.close(0);
         act();
     };
     const tiles = () => [
-        capsule(at.net, r => wifi ? pill(r, 'wifi', 'Wi-Fi', quick.wifi) : pill(r, 'wired', 'Network', quick.wired)),
-        capsule(at.blue, r => pill(r, 'bluetooth', 'Bluetooth', quick.bluetooth)),
-        capsule(at.night, r => pill(r, 'sun', 'Night Light', quick.night)),
-        capsule(at.focus, r => pill(r, 'moon', 'Focus', quick.focus)),
+        capsule(at.net, r => wifi ? pill(r, 'wifi', 'Wi-Fi', quick.wifi, 'wifi') : pill(r, 'wired', 'Network', quick.wired, 'wifi')),
+        capsule(at.blue, r => pill(r, 'bluetooth', 'Bluetooth', quick.bluetooth, 'bluetooth')),
+        capsule(at.night, r => pill(r, 'sun', 'Night Light', quick.night, 'display')),
+        capsule(at.focus, r => pill(r, 'moon', 'Focus', quick.focus, 'focus')),
         capsule(at.windows, r => round(r, 'windows', 'Mission Control', go(() => shell.mission()))),
         capsule(at.cast, r => round(r, 'cast', 'Displays', go(() => settings('display')))),
-        capsule(at.half, r => round(r, 'half', 'Dark Mode', flipDark)),
-        capsule(at.dock, r => round(r, 'dock', 'Automatically Hide the Dock', () => cfg.set_boolean('autohide', !cfg.get_boolean('autohide')))),
+        capsule(at.half, r => round(r, 'half', 'Dark Mode', flipDark, quick.dark?.checked)),
+        capsule(at.shot, r => round(r, 'camera', 'Screenshot', go(() => Main.screenshotUI.open()))),
         {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
-        {r: cell(0, 4, 4, 1), radius: 25, draw: line('Display', light)},
-        {r: cell(0, 5, 4, 1), radius: 25, draw: line('Sound', sound)},
-        ...my + 36 + 544 <= shell.dock.roof(m.index) ? [{r: cell(0, 6, 4, 1), radius: 25, draw: line('Liquid Glass', glass)}] : [],
+        {r: at.display, radius: 25, draw: line(at.display, 'Display', light, 'display')},
+        {r: at.sound, radius: 25, draw: line(at.sound, 'Sound', sound, 'sound')},
+        ...my + 38 + 544 <= shell.dock.roof(m.index) ? [{r: at.glass, radius: 25, draw: line(at.glass, 'Liquid Glass', glass)}] : [],
     ];
     const places = tiles();
+    const swell = places.map(() => new Spring(0, 24, 0.45));
+    // Its longer side gets 5 points longer.
+    const size = i => 1 + 5 * swell[i].x / Math.max(places[i].r.w, places[i].r.h);
+    const panes = () => places.map(({r, radius}, i) => {
+        const k = size(i), [w, h] = [r.w * k, r.h * k];
+        return {make: 'tile', ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
+    });
     const sheet = new Sheet({
-        name: 'control', x: mx + mw - 2 - WIDE, y: my + 28, shade: 'tile', quiet: true,
-        panes: places.map(({r, radius}) => ({make: 'tile', ...r, r: radius})),
+        name: 'control', x: mx + mw - 2 - WIDE, y: my + 30, shade: 'tile', quiet: true, panes: panes(),
         outside: (x, y) => shell.bar.outside(x, y),
         closed() {
             dark();
+            mover.stop();
             soon?.();
             signals.forEach(([o, id]) => o.disconnect(id));
         },
     });
     const views = places.map(({r}) => box(sheet.body, r));
+    views.forEach(v => v.set_pivot_point(0.5, 0.5));
+    const mover = new Mover(sheet.root, dt => {
+        const moving = swell.map(s => !s.still && s.step(dt)).some(Boolean);
+        sheet.set(panes(), 'tile');
+        views.forEach((v, i) => {
+            const k = size(i);
+            v.set_scale(k, k);
+            // Writing holds still: letters that are drawn larger show slivers of each other.
+            for (const t of v.get_children().filter(c => c instanceof St.Label))
+                t.set({scale_x: 1 / k, scale_y: 1 / k, translation_x: (t.x - v.width / 2) * (1 / k - 1), translation_y: (t.y - v.height / 2) * (1 / k - 1)});
+        });
+        return moving;
+    });
+    const bulge = (i, to) => {
+        swell[i]?.to(to);
+        mover.go();
+    };
     // The sliders stay, or drawing them again would end a drag.
     const draw = () => tiles().forEach((t, i) => {
         if (i > 8 && views[i].get_n_children())
             return;
         views[i].destroy_all_children();
+        bulge(i, 0);
         t.draw(views[i]);
     });
     let soon = null;
@@ -214,7 +283,7 @@ export function openControl(shell) {
             draw();
         });
     };
-    for (const t of [quick.wifi, quick.wired, quick.bluetooth, quick.night, quick.focus].filter(Boolean)) {
+    for (const t of [quick.wifi, quick.wired, quick.bluetooth, quick.night, quick.focus, quick.dark].filter(Boolean)) {
         for (const what of ['checked', 'subtitle', 'visible'])
             signals.push([t, t.connect(`notify::${what}`, again)]);
     }
@@ -262,7 +331,7 @@ export class Level {
         // Below a notification, which comes to the same corner.
         const {_banner: note, _bannerBin: bin} = Main.messageTray;
         const top = note && m === primaryMonitor ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
-        put(this.root, rect((m.x + m.width) / u - 306, Math.max(m.y / u + 40, top / u + 8), 292, 64));
+        put(this.root, rect((m.x + m.width) / u - 306, Math.max(m.y / u + 42, top / u + 8), 292, 64));
         this.body.destroy_all_children();
         const dim = inks('tile').dim;
         text(this.body, name, rect(16, 9.5, 260, 17), 12.5, SEMI, WHITE);

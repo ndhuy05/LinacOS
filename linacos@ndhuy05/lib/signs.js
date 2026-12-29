@@ -101,10 +101,17 @@ const SIGNS = {
         stroke(cr, rect(-7.9, -5.9, 22, 17.4), 3.6, 2.3, c);
     },
     half: (cr, c) => area(cr, HALF, c),
-    dock: (cr, c, soft) => {
-        stroke(cr, rect(-12.8, -10.1, 25.6, 20.2), 3.8, 2.2, soft);
-        fill(cr, rect(-10.6, -6.1, 21.2, 1.6), 0, soft);
-        fill(cr, rect(-7.8, 2.6, 15.6, 3.6), 1.2, c);
+    camera: (cr, c, soft) => {
+        for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]])
+            line(cr, `M${x * 10} ${y * 5.4} L${x * 10} ${y * 7.4} Q${x * 10} ${y * 10} ${x * 7.4} ${y * 10} L${x * 5.4} ${y * 10}`, 2, soft);
+        cr.setFillRule(Cairo.FillRule.EVEN_ODD);
+        ink(cr, c);
+        round(cr, rect(-6.8, -4.4, 13.6, 9.6), 2);
+        cr.newSubPath();
+        cr.arc(0, 0.5, 2.7, 0, Math.PI * 2);
+        cr.fill();
+        fill(cr, rect(-2.8, -5.8, 5.6, 2.4), 0.9, c);
+        circle(cr, 0, 0.5, 1.6, c);
     },
     dim: (cr, c) => {
         circle(cr, 0, 0, 3.95, c);

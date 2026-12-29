@@ -95,8 +95,8 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
         <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/control-center-dark.webp">
         <img src="docs/pictures/control-center-light.webp" alt="Control Center made of glass tiles: Wi-Fi, Bluetooth, the song that plays, round buttons and three sliders">
       </picture>
-      <p><b>Control Center</b> has Wi-Fi, Bluetooth, Night Light, dark mode, Focus, brightness, volume, how
-      clear the glass is and what is playing.</p>
+      <p><b>Control Center</b> has Wi-Fi, Bluetooth, Night Light, dark mode, Focus, screenshots, brightness, volume,
+      how clear the glass is and what is playing. Click a round sign to switch it, or the rest of its tile for more.</p>
     </td>
     <td valign="top">
       <picture>
