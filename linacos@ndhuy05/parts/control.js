@@ -3,41 +3,27 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
-import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
-import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {settings} from '../lib/apps.js';
 import {box, EASE, fill, icon, inks, measure, MEDIUM, press, put, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
-import {dial, forget} from '../lib/light.js';
+import {forget} from '../lib/light.js';
 import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {openSheet, Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
+import {brightness, tie, track} from '../lib/slider.js';
 import {Spring} from '../lib/spring.js';
-import {openMenu, rowsOf} from './menus.js';
+import {openPanel} from './panel.js';
 
 const STEP = 76, AIR = 12, WIDE = 4 * STEP + AIR;
 const cell = (x, y, w, h) => rect(AIR + x * STEP, AIR + y * STEP, w * STEP - AIR, h * STEP - AIR);
 const LINE_AT = 42;
-const twoWay = GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE;
-
-/** A line to drag, between two signs, tied to a slider of GNOME. */
-function track(tile, value, from, to, name) {
-    const s = put(new Slider(value), rect(from, LINE_AT - 12, to - from, 24), tile);
-    s.accessible_name = name;
-    return s;
-}
-function tie(slider, source) {
-    const ties = ['maximum-value', 'overdrive-start', 'value'].map(p => source.bind_property(p, slider, p, twoWay));
-    slider.connect('destroy', () => ties.forEach(t => t.unbind()));
-    slider.connect('drag-end', () => source.emit('drag-end'));
-}
 
 let fetched = null, sized = {};
 
@@ -95,7 +81,7 @@ export function openControl(shell) {
     /** What there is to choose, in the place of the tile. */
     const more = (r, which) => () => {
         sheet.close();
-        openMenu(rowsOf(which, null, shell), {
+        openPanel(which, {
             on: m.index, x: sheet.x + r.x, y: sheet.y + r.y, ms: 200, quiet: true, closed: shell.bar.light('control'), outside: (x, y) => shell.bar.outside(x, y),
         });
     };
@@ -131,27 +117,9 @@ export function openControl(shell) {
         const slider = value => {
             sign(tile, 'dim', 23.4, LINE_AT, WHITE);
             sign(tile, 'bright', 267.5, LINE_AT, WHITE);
-            return track(tile, value, 37, 254, 'Display');
+            return track(tile, value, 37, 254, LINE_AT, 'Display');
         };
-        // GNOME has one slider for the screens it can change, whichever one this is.
-        const screens = global.backend.get_monitor_manager().get_logical_monitors().find(l => l.get_number() === m.index)?.get_monitors() ?? [];
-        if (screens.some(s => s.get_backlight())) {
-            if (quick.light?.visible)
-                tie(slider(0), quick.light.slider);
-            return Boolean(quick.light?.visible);
-        }
-        let there = true;
-        tile.connect('destroy', () => (there = false));
-        dial(screens[0]?.get_connector(), found => {
-            if (!there)
-                return;
-            if (!found) {
-                missing(tile);
-                return;
-            }
-            const s = slider(found.value);
-            s.connect('notify::value', () => found.set(s.value));
-        });
+        brightness(tile, m.index, slider, () => missing(tile));
         return true;
     };
     const sound = tile => {
@@ -159,7 +127,7 @@ export function openControl(shell) {
             return false;
         sign(tile, 'quiet', 21, LINE_AT, WHITE);
         sign(tile, 'loud', 231, LINE_AT, WHITE);
-        tie(track(tile, 0, 34, 214, 'Sound'), quick.sound.slider);
+        tie(track(tile, 0, 34, 214, LINE_AT, 'Sound'), quick.sound.slider);
         const to = rect(292 - 40, LINE_AT - 13, 26, 26);
         fill(tile, to, 13, [255, 255, 255, 0.2]);
         button(tile, to, 13, 'Sound Output', more(at.sound, 'sound'));
@@ -169,7 +137,7 @@ export function openControl(shell) {
     const glass = tile => {
         sign(tile, 'clear', 23.4, LINE_AT, ink.dim);
         sign(tile, 'solid', 267.5, LINE_AT, ink.dim);
-        const s = track(tile, env.solid, 37, 254, 'Liquid Glass');
+        const s = track(tile, env.solid, 37, 254, LINE_AT, 'Liquid Glass');
         s.addMark(0.5);
         s.connect('notify::value', () => cfg.set_double('glass', s.value));
         fill(tile, rect((37 + 254) / 2 - 1.3, LINE_AT + 7.7, 2.6, 2.6), 1.3, ink.dim);
@@ -219,7 +187,7 @@ export function openControl(shell) {
         act();
     };
     const tiles = () => [
-        capsule(at.net, r => wifi ? pill(r, 'wifi', 'Wi-Fi', quick.wifi, 'wifi') : pill(r, 'wired', 'Network', quick.wired, 'wifi')),
+        capsule(at.net, r => wifi ? pill(r, 'wifi', 'Wi‑Fi', quick.wifi, 'wifi') : pill(r, 'wired', 'Network', quick.wired, 'wifi')),
         capsule(at.blue, r => pill(r, 'bluetooth', 'Bluetooth', quick.bluetooth, 'bluetooth')),
         capsule(at.night, r => pill(r, 'sun', 'Night Light', quick.night, 'display')),
         capsule(at.focus, r => pill(r, 'moon', 'Focus', quick.focus, 'focus')),

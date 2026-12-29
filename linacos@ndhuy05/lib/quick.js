@@ -75,22 +75,33 @@ export const quick = {
     get music() {
         return Main.panel.statusArea.dateMenu?._messageList?._messageView?._mediaSource;
     },
-    /** The networks in reach, the best first, as {name, active, join}. */
+    /** Has the networks in reach looked up again for as long as `on`. */
+    look(on) {
+        this.wifi?.[on ? '_startScanning' : '_stopScanning']?.();
+    },
+    /** How much energy to use, as {name, icon, active, join}. */
+    get profiles() {
+        const items = this.power?._profileItems;
+        return [['balanced', 'Automatic', 'auto'], ['power-saver', 'Low Power', 'low'], ['performance', 'High Power', 'high']].filter(([id]) => items?.has(id))
+            .map(([id, name, icon]) => ({name, icon, active: id === this.power._proxy.ActiveProfile, join: () => items.get(id).activate(null)}));
+    },
+    /** The networks in reach, the best first, as {name, active, known, secure, bars, join}. `bars` is up to 3. */
     get networks() {
         return [...this.wifi?._items?.values() ?? []].flatMap(device => [...device._itemSorter ?? []].filter(i => i.visible && i.network.name).map(i => ({
-            name: i.network.name, active: i.network.is_active, join: () => i.activate(null),
+            name: i.network.name, active: i.network.is_active, known: i.network.is_active || i.network.hasConnections(),
+            secure: i.network.secure, bars: [20, 40, 80].filter(v => i.network.signal_strength >= v).length, join: () => i.activate(null),
         })));
     },
-    /** Bluetooth devices that were paired, as {name, active, join}. */
+    /** Bluetooth devices that were paired, as {name, icon, active, join}. */
     get devices() {
         return [...this.bluetooth?._deviceItems?.values() ?? []].filter(i => i.visible).map(i => ({
-            name: i._device.alias, active: i._device.connected, join: () => i.activate(null),
+            name: i._device.alias, icon: i._device.icon ? `${i._device.icon}-symbolic` : undefined, active: i._device.connected, join: () => i.activate(null),
         }));
     },
-    /** Where sound can come out, as {name, active, join}. */
+    /** Where sound can come out, as {name, icon, active, join}. */
     get outputs() {
         return [...this.sound?._deviceItems?.values() ?? []].map(i => ({
-            name: i.label.text, active: i._ornament === Ornament.CHECK, join: () => i.activate(null),
+            name: i.label.text, icon: i._icon?.gicon?.to_string(), active: i._ornament === Ornament.CHECK, join: () => i.activate(null),
         }));
     },
     /** Hides what GNOME keeps in the bar, except what tells that something listens or watches. */

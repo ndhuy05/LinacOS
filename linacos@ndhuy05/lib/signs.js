@@ -81,6 +81,12 @@ const shifted = (cr, x, y, k, f) => {
     cr.restore();
 };
 
+const cell = (cr, c, soft, inside) => {
+    stroke(cr, rect(-10, -5, 18, 10), 3.4, 1.3, soft);
+    fill(cr, rect(9, -1.7, 1.4, 3.4), 0.7, soft);
+    inside();
+};
+
 // `soft` is for the parts of some that matter less.
 const SIGNS = {
     wifi: (cr, c) => area(cr, WIFI, c),
@@ -150,6 +156,16 @@ const SIGNS = {
     },
     cross: (cr, c) => line(cr, 'M-3.3 -3.3 L3.3 3.3 M3.3 -3.3 L-3.3 3.3', 1.4, c),
     check: (cr, c) => line(cr, 'M-3.8 0.4 L-1.2 3.2 L3.8 -3.4', 1.7, c),
+    right: (cr, c) => line(cr, 'M-1.8 -4 L2.2 0 L-1.8 4', 1.6, c),
+    down: (cr, c) => line(cr, 'M-4 -1.8 L0 2.2 L4 -1.8', 1.6, c),
+    lock: (cr, c) => {
+        fill(cr, rect(-4, -0.8, 8, 6.4), 1.5, c);
+        line(cr, 'M-2.4 -1 L-2.4 -2.9 C-2.4 -6.1 2.4 -6.1 2.4 -2.9 L2.4 -1', 1.3, c);
+    },
+    // Batteries, for how much energy to use.
+    auto: (cr, c, soft) => cell(cr, c, soft, () => fill(cr, rect(-8, -3, 14, 6), 1.6, c)),
+    low: (cr, c, soft) => cell(cr, c, soft, () => fill(cr, rect(-8, -3, 3.4, 6), 1.4, c)),
+    high: (cr, c, soft) => cell(cr, c, soft, () => [-7.4, -2.9, 1.6].forEach(x => area(cr, `M${x} -2.6 L${x + 4.2} 0 L${x} 2.6 Z`, c))),
     // Two switches, one off and one on: a hole shows where the knob of the lower one is.
     switches: (cr, c) => {
         stroke(cr, rect(-6.6, -6.8, 13.2, 6.6), 3.3, 1.2, c);
@@ -171,9 +187,9 @@ export const sign = (parent, name, x, y, c, soft = c, k = 1) => canvas(parent, r
 });
 
 /** The waves in the menu bar. The outer ones are dim when the signal is weak. */
-export const waves = (parent, x, y, lit, c) => canvas(parent, rect(x - 10, y - 10, 20, 20), cr => {
+export const waves = (parent, x, y, lit, c, k = 0.83) => canvas(parent, rect(x - 10, y - 10, 20, 20), cr => {
     cr.translate(10, 10);
-    cr.scale(0.83, 0.83);
+    cr.scale(k, k);
     WIFI.split(/(?<=Z) /).reverse().forEach((part, i) => area(cr, part, i < lit ? c : fadeTo(c, 0.35)));
 });
 

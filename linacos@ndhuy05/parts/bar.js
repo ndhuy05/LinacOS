@@ -18,6 +18,7 @@ import {closeSheet, openSheet} from '../lib/sheet.js';
 import {battery, sign, waves} from '../lib/signs.js';
 import {frontApp} from '../lib/windows.js';
 import {openMenu, rowsOf, titles} from './menus.js';
+import {isPanel, openPanel} from './panel.js';
 import {Tuck} from './tuck.js';
 
 const HIGH = 30;
@@ -312,9 +313,8 @@ export class Bar {
         };
         const [x] = item.actor.get_transformed_position();
         const dark = this.light(item.which, item.on);
-        const rows = rowsOf(item.which, this.app, this.shell);
-        openMenu(rows, {
-            on: item.on, x: x / env.unit - 5, y: Main.layoutManager.monitors[item.on].y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
+        const how = {
+            on: item.on, x: x / env.unit - 5, right: (x + item.actor.width) / env.unit, y: Main.layoutManager.monitors[item.on].y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
             over: (px, py) => {
                 const other = this.at(px, py);
                 if (!other || other.kind !== 'menu' || other.which === item.which && other.on === item.on)
@@ -323,7 +323,11 @@ export class Bar {
                 this.open(other);
                 return true;
             },
-        });
+        };
+        if (isPanel(item.which))
+            openPanel(item.which, how);
+        else
+            openMenu(rowsOf(item.which, this.app, this.shell), how);
     }
 
     /** For sheets: a press on the bar goes to the bar. */

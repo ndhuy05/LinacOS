@@ -56,7 +56,7 @@ export class Sheet {
             if (symbol === Clutter.KEY_Escape)
                 this.close();
             else if (symbol === Clutter.KEY_Tab || symbol === Clutter.KEY_ISO_Left_Tab)
-                this.root.navigate_focus(global.stage.key_focus, symbol === Clutter.KEY_Tab ? St.DirectionType.TAB_FORWARD : St.DirectionType.TAB_BACKWARD, true);
+                this.body.navigate_focus(global.stage.key_focus, symbol === Clutter.KEY_Tab ? St.DirectionType.TAB_FORWARD : St.DirectionType.TAB_BACKWARD, true);
             else
                 return Clutter.EVENT_PROPAGATE;
             return Clutter.EVENT_STOP;
