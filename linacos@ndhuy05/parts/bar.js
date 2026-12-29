@@ -18,6 +18,7 @@ import {closeSheet, openSheet} from '../lib/sheet.js';
 import {battery, sign, waves} from '../lib/signs.js';
 import {frontApp} from '../lib/windows.js';
 import {openMenu, rowsOf, titles} from './menus.js';
+import {Tuck} from './tuck.js';
 
 const HIGH = 30;
 const SIGNAL = {none: 0, weak: 1, ok: 2, good: 2, excellent: 3};
@@ -27,6 +28,8 @@ export class Bar {
         this.shell = shell;
         this.white = true;
         this.items = [];
+        this.tucks = [];
+        this.room = true;
         this.lit = null;
         const {panel} = Main;
         const area = panel.statusArea;
@@ -45,6 +48,7 @@ export class Bar {
             [backdrop, backdrop.connect('changed', () => this.look())],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.spread())],
             [Main.layoutManager, Main.layoutManager.connect('startup-complete', () => this.look())],
+            [global.stage, global.stage.connect('notify::key-focus', () => this.focused && this.tucks[0]?.to(0))],
             [Main.sessionMode, Main.sessionMode.connect('updated', () => this.hidden.forEach(c => c.hide()))],
         ];
         this.unwatch = env.watch(() => this.spread());
@@ -59,12 +63,18 @@ export class Bar {
 
     /** GNOME has a bar on the main screen only. The others get one that is ours alone. */
     spread() {
+        const from = this.tucks.splice(0).map(t => {
+            t.destroy();
+            return t.slide.x;
+        });
         for (const {root, left, right} of this.strips.splice(1)) {
             [left, right].forEach(side => this.wipe(side));
             root.destroy();
         }
         const {monitors, primaryIndex} = Main.layoutManager, u = env.unit;
         this.strips[0].on = primaryIndex;
+        const hides = env.settings.get_boolean('hide-bar');
+        this.hold(!hides);
         monitors.forEach((m, on) => {
             if (on === primaryIndex)
                 return;
@@ -72,14 +82,34 @@ export class Bar {
             const strip = this.strip(on, root);
             root.add_child(strip.left);
             root.add_child(strip.right);
-            Main.layoutManager.addChrome(root, {affectsStruts: true, trackFullscreen: true});
+            Main.layoutManager.addChrome(root, {affectsStruts: !hides, trackFullscreen: true});
             this.strips.push(strip);
         });
-        settle(this.strips.slice(1).map(s => s.root));
+        if (hides) {
+            this.tucks = this.strips.filter(({on}) => monitors[on]).map(({on, root}, i) => new Tuck(on, root ?? Main.layoutManager.panelBox, HIGH,
+                () => this.lit?.on === on || !root && Boolean(this.focused || Main.panel.menuManager.activeMenu), from[i]));
+        }
+        settle([...this.strips.slice(1).map(s => s.root), ...this.tucks.flatMap(t => t.pieces)]);
         this.draw();
         if (!this.items.includes(this.lit))
             this.lit = null;
         this.look();
+    }
+
+    /** Whether windows leave room for GNOME's own bar. */
+    hold(room) {
+        if (room === this.room)
+            return;
+        this.room = room;
+        const {layoutManager: all} = Main;
+        all.untrackChrome(all.panelBox);
+        all.trackChrome(all.panelBox, {affectsStruts: room, trackFullscreen: true});
+    }
+
+    /** Whether the keyboard is in GNOME's own bar. */
+    get focused() {
+        const at = global.stage.key_focus;
+        return Boolean(at) && Main.panel.contains(at);
     }
 
     // GNOME loads its quick settings a moment after it starts.
@@ -141,10 +171,13 @@ export class Bar {
     }
 
     get ink() {
-        return this.white ? WHITE : [...BLACK.slice(0, 3), 0.88];
+        const white = this.tucks.length ? env.dark : this.white;
+        return white ? WHITE : [...BLACK.slice(0, 3), 0.88];
     }
 
     draw() {
+        // The signs of other programs.
+        Main.panel[this.tucks.length && !env.dark ? 'add_style_class_name' : 'remove_style_class_name']('linacos-bar-black');
         this.drawLeft();
         this.drawRight();
     }
@@ -236,7 +269,9 @@ export class Bar {
     /** The title at a point of the stage. */
     at(x, y) {
         const [sx, sy] = [x * env.unit, y * env.unit];
-        return this.items.find(({actor}) => {
+        return this.items.find(({actor, on}) => {
+            if (this.tucks.some(t => t.index === on && t.slide.end))
+                return false;
             const e = actor.get_transformed_extents();
             return sx >= e.get_x() && sx < e.get_x() + e.get_width() && sy >= e.get_y() && sy < e.get_y() + e.get_height();
         });
@@ -306,6 +341,8 @@ export class Bar {
         this.soon?.();
         this.signals.forEach(([o, id]) => o.disconnect(id));
         this.restore?.();
+        this.tucks.forEach(t => t.destroy());
+        this.hold(true);
         const {panel} = Main;
         const home = panel.statusArea.quickSettings;
         if (home) {
@@ -315,6 +352,7 @@ export class Bar {
         this.strips.forEach(({root, left, right}) => [left, right, root].forEach(a => a?.destroy()));
         this.strips = null;
         panel.remove_style_class_name('linacos-bar');
+        panel.remove_style_class_name('linacos-bar-black');
         panel._updatePanel();
     }
 }

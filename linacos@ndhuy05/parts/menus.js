@@ -178,6 +178,7 @@ export function rowsOf(which, app, shell) {
             LINE,
             r('Magnify Dock Icons', flip('magnify'), {check: cfg.get_boolean('magnify')}),
             r('Automatically Hide the Dock', flip('autohide'), {check: cfg.get_boolean('autohide')}),
+            r('Automatically Hide the Menu Bar', flip('hide-bar'), {check: cfg.get_boolean('hide-bar')}),
             r('Larger Dock', () => cfg.set_int('dock-size', size + 8), {live: size < 96}),
             r('Smaller Dock', () => cfg.set_int('dock-size', size - 8), {live: size > 32}),
             LINE,

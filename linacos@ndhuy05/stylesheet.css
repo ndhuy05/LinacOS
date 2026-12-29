@@ -3,6 +3,7 @@
 #panel.linacos-bar { height: 30px; background-color: transparent; background-gradient-direction: none; box-shadow: none; border: none; }
 #panel.linacos-bar:overview { background-color: transparent; }
 #panel.linacos-bar .panel-button { font-family: "Inter Variable", sans-serif; font-weight: 500; font-size: 12.5px; -natural-hpadding: 8px; -minimum-hpadding: 6px; border: none; }
+#panel.linacos-bar-black .panel-button { color: rgba(0, 0, 0, 0.88); }
 
 .linacos .slider { -barlevel-height: 4px; -barlevel-background-color: rgba(255, 255, 255, 0.24); -barlevel-active-background-color: white; -barlevel-overdrive-color: white; -barlevel-overdrive-separator-width: 0; -barlevel-border-width: 0; -slider-handle-radius: 0; color: white; }
 .linacos .slider:focus { -barlevel-height: 6px; }

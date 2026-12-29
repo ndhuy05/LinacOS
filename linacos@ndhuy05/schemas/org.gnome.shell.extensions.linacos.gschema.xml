@@ -14,6 +14,10 @@
       <default>false</default>
       <summary>Automatically hide the Dock</summary>
     </key>
+    <key name="hide-bar" type="b">
+      <default>false</default>
+      <summary>Automatically hide the menu bar</summary>
+    </key>
     <key name="dock-size" type="i">
       <range min="32" max="96"/>
       <default>48</default>

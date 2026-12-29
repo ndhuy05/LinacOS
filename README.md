@@ -141,7 +141,7 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
 There is also:
 
 - A **menu bar** with the menus of the app in front, battery, Wi-Fi and the clock. Its writing turns black
-  on a bright wallpaper.
+  on a bright wallpaper. It can hide until the pointer is at the top; the logo menu has the switch.
 - **Ubuntu's own menus and questions** on glass, such as the one before you power off.
 - **Light and dark**, following Ubuntu, and more than one screen.
 
