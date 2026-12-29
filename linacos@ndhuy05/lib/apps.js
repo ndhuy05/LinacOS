@@ -1,20 +1,20 @@
-// The programs: which there are, their icons on tiles, and how to start them.
+// The programs: which there are, their icons, and how to start them.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {env} from './env.js';
-import {put} from './draw.js';
+import {css, inks, put} from './draw.js';
 import {ownIcon} from './signs.js';
 import {TILE} from './tile.js';
 
 export const FILES = 'org.gnome.Nautilus.desktop';
-const VERSION = 1;
+const VERSION = 2;
 const PLACES = {apps: 'applications-all', downloads: 'folder-download', trash: 'user-trash', full: 'user-trash-full'};
 const ready = new Map();
 const waiting = new Map();
-// Tiles that could not be made. Those programs keep their plain icon.
+// Icons that could not be made. Those programs keep their plain one.
 const failed = new Set();
 let theme = null, worker = null, themed = 0, dir = '';
 
@@ -55,7 +55,7 @@ export function stopApps() {
     failed.clear();
 }
 
-// Another program makes the tiles, so that this one never stutters.
+// Another program makes the icons, so that this one never stutters.
 function send(line) {
     if (!worker) {
         worker = Gio.Subprocess.new(['gjs', '-m', `${env.dir}/lib/worker.js`], Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
@@ -124,7 +124,7 @@ export function placeIcon(parent, kind, r, full = false) {
     return kind === 'apps' ? appIcon(parent, gicon, r) : put(new St.Icon({icon_size: Math.ceil(r.w * TILE), gicon}), r, parent);
 }
 
-/** The icon of a program in `r`, which includes the air around its tile. */
+/** The icon of a program in `r`, which includes the air around it. */
 export function appIcon(parent, app, r, size = r.w) {
     let gicon = app?.get_icon?.() ?? app ?? new Gio.ThemedIcon({name: 'application-x-executable'});
     // Snaps name a file, which no set could replace. One snap may hold several programs: `libreoffice_writer.desktop`.
@@ -132,8 +132,11 @@ export function appIcon(parent, app, r, size = r.w) {
     const name = snap && [app?.get_id?.().replace('.desktop', '').replace('_', '-'), snap].find(n => n && has(n));
     if (name)
         gicon = new Gio.ThemedIcon({name});
-    const i = new St.Icon({icon_size: Math.ceil(size), gicon});
     const tile = tileOf(gicon);
+    // Only GNOME can give these the colour of the words beside them.
+    if (/-symbolic\.[^/]*$/.test(tile?.[0]))
+        return put(new St.Icon({icon_size: Math.ceil(size * TILE), gicon, style: `color: ${css(inks('menu').text)};`}), r, parent);
+    const i = new St.Icon({icon_size: Math.ceil(size), gicon});
     if (tile && !failed.has(tile[1])) {
         const [from, to] = tile;
         const show = path => (i.gicon = Gio.FileIcon.new(Gio.File.new_for_path(path)));

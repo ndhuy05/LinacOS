@@ -1,9 +1,8 @@
-// Icons in one shape. Those that do not fill the shape are put on a tile, as macOS does. Pixels are
+// Icons in one size. Square ones get the corners of macOS, the others keep their shape. Pixels are
 // RGBA, not premultiplied.
 
 /** Share of the canvas the tile takes; the rest is air, as in macOS icons. */
 export const TILE = 0.8;
-const INNER = 0.74;
 
 /** How much of a pixel at `x`, `y` (0 to 1 across the tile) belongs to the tile: a superellipse. */
 function squircle(x, y, soft) {
@@ -37,14 +36,13 @@ function fills(px, n, [x, y, side]) {
     });
 }
 
-/** An n×n icon as an out×out one: tile, air around it and all. */
-export function tile(px, n, out, dark) {
+/** An n×n icon as an out×out one, with the air around it. */
+export function tile(px, n, out) {
     const box = bounds(px, n);
-    const part = fills(px, n, box) ? 1 : INNER;
+    const full = fills(px, n, box);
     const [bx, by, side] = box;
-    const [top, foot] = dark ? [[58, 60, 64], [34, 35, 38]] : [[255, 255, 255], [230, 232, 236]];
     const res = new Uint8Array(out * out * 4);
-    const step = side / (out * TILE * part);
+    const step = side / (out * TILE);
     // Average several points when the picture gets smaller, or thin lines fall apart.
     const taps = Math.min(Math.max(Math.ceil(step), 1), 4);
     const p = [0, 0, 0, 0];
@@ -60,14 +58,14 @@ export function tile(px, n, out, dark) {
     for (let y = 0; y < out; y++) {
         for (let x = 0; x < out; x++) {
             const u = ((x + 0.5) / out - 0.5) / TILE + 0.5, v = ((y + 0.5) / out - 0.5) / TILE + 0.5;
-            const cover = squircle(u, v, 2.4 / (out * TILE));
+            const cover = full ? squircle(u, v, 2.4 / (out * TILE)) : 1;
             if (cover <= 0)
                 continue;
             p.fill(0);
             for (let j = 0; j < taps; j++) {
                 for (let i = 0; i < taps; i++) {
-                    const sx = bx + ((u - 0.5) / part + 0.5) * side + ((i + 0.5) / taps - 0.5) * step - 0.5;
-                    const sy = by + ((v - 0.5) / part + 0.5) * side + ((j + 0.5) / taps - 0.5) * step - 0.5;
+                    const sx = bx + u * side + ((i + 0.5) / taps - 0.5) * step - 0.5;
+                    const sy = by + v * side + ((j + 0.5) / taps - 0.5) * step - 0.5;
                     const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, w = 1 / (taps * taps);
                     add(x0, y0, (1 - fx) * (1 - fy) * w);
                     add(x0 + 1, y0, fx * (1 - fy) * w);
@@ -75,10 +73,10 @@ export function tile(px, n, out, dark) {
                     add(x0 + 1, y0 + 1, fx * fy * w);
                 }
             }
-            const at = (y * out + x) * 4, down = Math.min(Math.max(v, 0), 1);
+            const at = (y * out + x) * 4;
             for (let c = 0; c < 3; c++)
-                res[at + c] = Math.round(p[c] + (top[c] + (foot[c] - top[c]) * down) * (1 - p[3]));
-            res[at + 3] = Math.round(255 * cover);
+                res[at + c] = Math.round(p[c] / (p[3] || 1));
+            res[at + 3] = Math.round(255 * cover * p[3]);
         }
     }
     return res;

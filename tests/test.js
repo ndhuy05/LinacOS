@@ -87,13 +87,14 @@ const wall = strip([[1920, 1080], [360, 616], [100, 60]], 1000);
 same(wall.map(c => [c.x, c.w, c.pic.w, c.pic.h].map(Math.round)), [[0, 252, 232, 131], [252, 140, 77, 132], [392, 140, 100, 60]], 'small pictures: a wide, a high and a tiny window');
 const crowd = strip(Array(12).fill([1920, 1080]), 1000);
 same([Math.round(crowd[11].x + crowd[11].w), crowd.every(c => c.pic.w > 0 && c.pic.x >= c.x && c.pic.x + c.pic.w <= c.x + c.w)], [1000, true], 'many small pictures stay on the screen');
-const disc = tile(px(64, (x, y) => Math.hypot(x - .5, y - .5) < .5 ? red : none), 64, 100, false);
-same([at(disc, 100, .5, .5), at(disc, 100, .02, .02)[3], at(disc, 100, .5, .12).slice(0, 3).every(v => v > 230)], [red, 0, true], 'a disc gets a white tile');
-const card = tile(px(64, () => red), 64, 100, false);
+const disc = tile(px(64, (x, y) => Math.hypot(x - .5, y - .5) < .5 ? red : none), 64, 100);
+same([at(disc, 100, .5, .5), at(disc, 100, .5, .12), at(disc, 100, .18, .18)], [red, red, none], 'a disc is as large as a tile, with nothing behind it');
+same(disc.every((v, i) => i % 4 === 3 || !disc[i - i % 4 + 3] || v === red[i % 4]), true, 'its soft edge has no other colour');
+const card = tile(px(64, () => red), 64, 100);
 same([at(card, 100, .5, .12), at(card, 100, .11, .11)[3]], [red, 0], 'a square only loses its corners');
-const small = tile(px(64, (x, y) => Math.max(Math.abs(x - .5), Math.abs(y - .5)) < .4 ? red : none), 64, 100, false);
+const small = tile(px(64, (x, y) => Math.max(Math.abs(x - .5), Math.abs(y - .5)) < .4 ? red : none), 64, 100);
 same(at(small, 100, .5, .13), red, 'a square with air around it fills the tile too');
-same(tile(px(64, () => none), 64, 100, false).length, 40000, 'an empty picture');
+same(tile(px(64, () => none), 64, 100).length, 40000, 'an empty picture');
 
 for (const [w, z] of [[18, .86], [26, 1], [17, 1]]) {
     const s = new Spring(0, w, z);
