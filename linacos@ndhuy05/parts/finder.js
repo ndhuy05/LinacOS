@@ -20,17 +20,16 @@ import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
 import {Spring} from '../lib/spring.js';
 
-const NARROW = 520, FIELD = 86.5, GAP = 11, ROUND = 35.3;
-const ROW = 63.5, CELL = [114.75, 102], SIDE = 20.1, HEM = 4.75;
+const ROW = 56, CELL = [114.75, 102], SIDE = 20.1, HEM = 4.75;
 const GREY = 0x8e8e93, BLUE = 0x64a8ff;
 
 // A white sign on a coloured tile, as things have that are not apps.
 const glyph = (name, color) => (parent, r) => {
     const top = css(mix(hex(color), WHITE, 0.22)), foot = css(hex(color));
-    const t = box(parent, r, {style: `border-radius: 8.5px; background-gradient-direction: vertical; background-gradient-start: ${top}; background-gradient-end: ${foot};`});
-    icon(t, name, rect(r.w / 2 - 9, r.h / 2 - 9, 18, 18), WHITE);
+    const t = box(parent, r, {style: `border-radius: 7px; background-gradient-direction: vertical; background-gradient-start: ${top}; background-gradient-end: ${foot};`});
+    icon(t, name, rect(r.w / 2 - 8, r.h / 2 - 8, 16, 16), WHITE);
 };
-const appPicture = app => (parent, r) => appIcon(parent, app, rect(r.x - 4.5, r.y - 4.5, r.w + 9, r.h + 9));
+const appPicture = app => (parent, r) => appIcon(parent, app, rect(r.x - 3.75, r.y - 3.75, r.w + 7.5, r.h + 7.5));
 
 function commands(shell) {
     const session = systemActions();
@@ -91,7 +90,7 @@ class Others {
                 .then(metas => {
                     if (!cancel.is_cancelled() && metas.length)
                         tell(files, metas.map(m => ({name: m.name, sub: m.description?.replace(/\s+/g, ' ') || p.appInfo.get_name(), picture: (parent, r) => {
-                            const i = m.createIcon?.(36);
+                            const i = m.createIcon?.(30);
                             i ? put(i, r, parent) : glyph('text-x-generic-symbolic', BLUE)(parent, r);
                         }, act: () => p.activateResult(m.id, terms)})));
                 }).catch(e => {
@@ -112,21 +111,18 @@ export function openFinder(shell, apps) {
     const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw, mh] = [m.x, m.y, m.width, m.height].map(v => v / u);
     const cols = apps ? columns(mw - 24 - 2 * SIDE, CELL[0], 7) : 1;
-    const w = apps ? Math.max(cols * CELL[0] + 2 * SIDE, NARROW) : NARROW;
-    const y0 = Math.round(0.157 * mh);
-    // Apps have the field at the top of their own pane.
-    const field = apps ? 61 : FIELD, gap = apps ? 0 : GAP;
-    const most = apps
-        ? Math.min(519.5, shell.dock.roof(m.index) - my - 12 - y0 - field - gap)
-        : Math.min(6, Math.floor((mh - y0 - FIELD - 60) / ROW)) * ROW + 22;
-    const ink = inks('night');
+    const w = apps ? Math.max(cols * CELL[0] + 2 * SIDE, 520) : Math.min(640, mw - 24);
+    const y0 = Math.round((apps ? 0.157 : 0.225) * mh);
+    const field = apps ? 61 : 58, round = apps ? 35.3 : field / 2;
+    const most = Math.min(apps ? 519.5 : 410, shell.dock.roof(m.index) - my - 12 - y0 - field);
+    const make = env.dark ? 'night' : 'menu', ink = inks(make);
     const every = apps ? installed() : [];
     others = new Others();
 
     let items = [], pick = 0, wait = null;
     const high = new Spring(0, 17, 1), roll = new Spring(0, 28, 1);
     const sheet = new Sheet({
-        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: 300, shade: 'field',
+        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: 300, shade: 'note',
         outside: (x, y) => shell.bar.outside(x, y),
         key: symbol => keys(symbol),
         scroll(e) {
@@ -142,16 +138,17 @@ export function openFinder(shell, apps) {
         },
     });
     const {body} = sheet;
-    const lead = apps ? 66 : 38;
-    if (apps) {
+    const lead = apps ? 66 : 60.5;
+    if (apps)
         sign(body, 'grid', 38, field / 2, ink.text, undefined, 1.3);
-        fill(body, rect(SIDE, field - 1, w - 2 * SIDE, 1), 0, [255, 255, 255, 0.14]);
-    }
-    const hint = text(body, apps ? 'Applications' : 'Search', rect(lead, 0, w - lead - 38, field), 22, REGULAR, [255, 255, 255, 0.6]);
+    else
+        sign(body, 'search', 32, field / 2, ink.dim, undefined, 1.6);
+    const under = fill(body, rect(SIDE, field - 1, w - 2 * SIDE, 1), 0, ink.line);
+    const hint = text(body, apps ? 'Applications' : 'Search', rect(lead, 0, w - lead - 38, field), 22, REGULAR, ink.faint);
     const glow = [[0x40c8ff, 0, 0.3], [0xff9f0a, 0.3, 0]].map(([c, from, to]) => box(body, rect(0, 0, 10, 25.5), {
         style: `background-gradient-direction: horizontal; background-gradient-start: ${css(hex(c, from))}; background-gradient-end: ${css(hex(c, to))};`,
     }));
-    const entry = put(new St.Entry({style_class: 'linacos-field', can_focus: true, accessible_name: apps ? 'Applications' : 'Search'}), rect(lead, field / 2 - 20, w - lead - 38, 40), body);
+    const entry = put(new St.Entry({style_class: 'linacos-field', style: `color: ${css(ink.text)}; caret-color: ${css(ink.text)};`, can_focus: true, accessible_name: apps ? 'Applications' : 'Search'}), rect(lead, field / 2 - 20, w - lead - 38, 40), body);
     const typed = entry.clutter_text;
     const caret = () => {
         const r = typed.get_cursor_rect();
@@ -176,14 +173,14 @@ export function openFinder(shell, apps) {
     typed.connect('text-changed', read);
     typed.connect('cursor-changed', read);
 
-    const clip = put(new St.Widget({clip_to_allocation: true}), whole(rect(0, field + gap, w, 0)), body);
+    const clip = put(new St.Widget({clip_to_allocation: true}), whole(rect(0, field, w, 0)), body);
     const list = put(new St.Widget(), rect(0, 0, w, 10), clip);
-    const lit = fill(list, rect(0, 0, 0, 0), apps ? 16 : 25, [255, 255, 255, 0.1]);
+    const lit = fill(list, rect(0, 0, 0, 0), apps ? 16 : 14, ink.hover);
 
     const place = i => apps
         ? rect((w - cols * CELL[0]) / 2 + i % cols * CELL[0], HEM + Math.floor(i / cols) * CELL[1], ...CELL)
-        : rect(12, 12 + i * ROW, w - 24, ROW - 2);
-    const full = () => !items.length ? 0 : apps ? Math.ceil(items.length / cols) * CELL[1] + HEM + 12 : items.length * ROW + 22;
+        : rect(10, 8 + i * ROW, w - 20, ROW);
+    const full = () => !items.length ? 0 : apps ? Math.ceil(items.length / cols) * CELL[1] + HEM + 12 : items.length * ROW + 18;
     const reach = to => {
         roll.to(Math.min(Math.max(to, 0), Math.max(full() - high.end, 0)));
         mover.go();
@@ -233,20 +230,20 @@ export function openFinder(shell, apps) {
         items.forEach((item, i) => {
             const r = place(i);
             if (apps) {
-                item.picture(list, rect(r.x + r.w / 2 - 38, r.y + 7, 76, 76));
-                text(list, item.name, rect(r.x + 4, r.y + 83, r.w - 8, 18), 12.5, MEDIUM, WHITE, 'center');
                 press(list, rect(r.x + 8, r.y + 4, r.w - 16, r.h - 8), 16, item.name, () => run(i));
+                item.picture(list, rect(r.x + r.w / 2 - 38, r.y + 7, 76, 76));
+                text(list, item.name, rect(r.x + 4, r.y + 83, r.w - 8, 18), 12.5, MEDIUM, ink.text, 'center');
                 return;
             }
-            const middle = r.y + r.h / 2;
-            item.picture(list, rect(25.5, middle - 18, 36, 36));
-            text(list, item.name, rect(79.5, middle - 21.5, w - 79.5 - 28, 22), 16.3, MEDIUM, WHITE);
-            text(list, item.sub, rect(79.5, middle - 0.5, w - 79.5 - 28, 22), 14.4, REGULAR, ink.dim);
-            press(list, r, 25, item.name, () => run(i)).connect('motion-event', () => {
+            press(list, r, 14, item.name, () => run(i)).connect('motion-event', () => {
                 if (i !== pick)
                     choose(i);
                 return Clutter.EVENT_PROPAGATE;
             });
+            const middle = r.y + r.h / 2;
+            item.picture(list, rect(21, middle - 15, 30, 30));
+            text(list, item.name, rect(71.5, middle - 22.3, w - 71.5 - 20, 22), 15.7, REGULAR, ink.text);
+            text(list, item.sub, rect(71.5, middle + 0.3, w - 71.5 - 20, 22), 14.4, REGULAR, ink.dim);
         });
         high.to(Math.min(full(), most));
         roll.jump(0);
@@ -285,11 +282,9 @@ export function openFinder(shell, apps) {
     const mover = new Mover(sheet.root, dt => {
         const moving = [high, roll].map(s => !s.still && s.step(dt)).some(Boolean);
         const h = Math.max(high.x, 0);
-        sheet.set(apps ? [{make: 'night', ...rect(0, 0, w, field + h), r: Math.min(ROUND, (field + h) / 2)}] : [
-            {make: 'field', ...rect(0, 0, w, FIELD), r: FIELD / 2, round: true},
-            // While it is still flat its corners cannot be rounder than that.
-            {make: 'night', ...rect(0, FIELD + GAP, w, h), r: Math.min(ROUND, h / 2)},
-        ], 'field');
+        // While it is still flat its corners cannot be rounder than that.
+        sheet.set([{make, ...rect(0, 0, w, field + h), r: Math.min(round, (field + h) / 2)}], 'note');
+        under.visible = h > 1;
         clip.height = h * u;
         list.translation_y = -Math.round(roll.x * u);
         return moving;

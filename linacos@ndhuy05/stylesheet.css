@@ -20,7 +20,7 @@
 .linacos-light .linacos-banners .notification-banner .notification-button { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.9); }
 .linacos-dark .linacos-banners .notification-banner .notification-button { background-color: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.9); }
 
-.linacos .linacos-field, .linacos .linacos-field:focus, .linacos .linacos-field:hover { background-color: transparent; border: none; box-shadow: none; padding: 0; font-size: 22px; font-weight: 440; color: white; caret-color: white; caret-size: 2px; selection-background-color: #007aff; selected-color: white; }
+.linacos .linacos-field, .linacos .linacos-field:focus, .linacos .linacos-field:hover { background-color: transparent; border: none; box-shadow: none; padding: 0; font-size: 22px; font-weight: 440; caret-size: 2px; selection-background-color: #007aff; selected-color: white; }
 
 .linacos-on .popup-menu-boxpointer, .linacos-on .candidate-popup-boxpointer { -arrow-rise: 0; -arrow-base: 0; -arrow-border-width: 0; -arrow-background-color: transparent; -arrow-border-color: transparent; -arrow-box-shadow: none; }
 .linacos-on .popup-menu-content { background-color: transparent; border: none; box-shadow: none; border-radius: 12px; padding: 5px; margin: 0; }

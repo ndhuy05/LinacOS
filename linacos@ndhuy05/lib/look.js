@@ -11,7 +11,6 @@ const KINDS = {
     menu: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 6}),
     label: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), shine: 0.20, dark: [0.1, 0.2], tail: 6.2}),
     note: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 10}),
-    field: () => ({light: [0.42, 0.52], own: [0.02, 0.05], ...PANEL, blur: 5}),
     // The style of the app tints it, so this only blurs.
     side: () => ({...both(1, 0), blur: 24, colour: 1.4}),
     night: () => ({light: [0.46, 0.52], own: [0.04, 0.05], ...PANEL, blur: 5}),
@@ -26,14 +25,14 @@ function clearest(make, dark) {
     case 'side': return [1.1, 0, 0.6, 1.4];
     // Any clearer, and writing could not be read over the worst that may be behind it.
     case 'switcher': return dark ? [0.74, 0.03, 0.5, 1] : [0.85, 0.10, 0.5, 1];
-    case 'field': case 'night': return [0.56, 0, 0.5, 1];
+    case 'night': return [0.56, 0, 0.5, 1];
     default: return dark ? [0.50, 0.03, 0.5, 1] : [0.61, 0.37, 0.5, 1];
     }
 }
 function densest(make, dark) {
     switch (make) {
     case 'tile': return [0.08, 0.17, 1, 1.25];
-    case 'field': case 'night': return [0.08, 0.10, 1, 1.25];
+    case 'night': return [0.08, 0.10, 1, 1.25];
     case 'dock': case 'switcher': return dark ? [0.08, 0.13, 1, 1.25] : [0.08, 0.70, 1, 1.25];
     default: return dark ? [0.08, 0.13, 1, 1.25] : [0.08, 0.90, 1, 1.25];
     }
@@ -59,7 +58,7 @@ const DEEP = shade(21, 0.38, 21);
 /** The soft shadow around everything in one panel. The Dock has none. */
 export const SHADES = {
     tile: shade(48, 0.098, 0, 41), menu: shade(9, 0.22, 4), label: shade(5, 0.12, 2), switcher: shade(20, 0.10, 6),
-    note: shade(36, 0.25, 4), dialog: DEEP, field: DEEP, night: DEEP,
+    note: shade(36, 0.25, 4), dialog: DEEP, night: DEEP,
 };
 
 /** The radius to draw and the exponent of a corner that bends earlier than a circle, as Apple's do. */
