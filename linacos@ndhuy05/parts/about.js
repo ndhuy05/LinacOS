@@ -29,7 +29,7 @@ export function openAbout(shell) {
     });
     const {body} = sheet;
     [hex(0xff5f57), ink.faint, ink.faint].forEach((c, i) => fill(body, rect(WIDE - 28 - 23 * i, 14, 14, 14), 7, c));
-    const close = press(body, rect(WIDE - 30, 12, 18, 18), 9, 'Close', () => sheet.close());
+    const close = press(body, rect(WIDE - 28, 14, 14, 14), 7, 'Close', () => sheet.close());
     const x = sign(body, 'cross', WIDE - 21, 21, [0, 0, 0, 0.6], undefined, 0.8);
     x.hide();
     close.connect('notify::hover', () => (x.visible = close.hover));

@@ -76,9 +76,10 @@ export function press(parent, r, radius, name, act, hover = null) {
     const b = new St.Button({accessible_name: name, can_focus: true, track_hover: true, button_mask: St.ButtonMask.ONE});
     const show = () => {
         const lit = hover && (b.hover || b.has_key_focus());
-        b.style = `border-radius: ${radius}px;${lit ? `background-color: ${css(hover)};` : ''}`;
+        const back = b.pressed ? env.dark ? [255, 255, 255, 0.28] : [0, 0, 0, 0.25] : lit ? hover : null;
+        b.style = `border-radius: ${radius}px;${back ? `background-color: ${css(back)};` : ''}`;
     };
-    for (const s of ['notify::hover', 'key-focus-in', 'key-focus-out'])
+    for (const s of ['notify::hover', 'notify::pressed', 'key-focus-in', 'key-focus-out'])
         b.connect(s, show);
     show();
     b.connect('clicked', () => act());
