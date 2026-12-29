@@ -48,6 +48,7 @@ fi
 sleep 1
 own reset-recursively
 rm -rf "$data/gnome-shell/extensions/$id" "$data/fonts/linacos" "$data/linacos" "$cache/linacos"
+"$(dirname "${BASH_SOURCE[0]}")/firefox.sh" --remove || echo "Firefox kept its look." >&2
 
 if [ -e /usr/share/gdm/dconf/95-linacos ]; then
     echo "The login screen still has its look. Take that away with: sudo ./login-screen.sh --remove"

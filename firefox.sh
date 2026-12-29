@@ -1,0 +1,97 @@
+#!/bin/bash
+# Gives Firefox the look of Safari, with the theme of MacTahoe, which this downloads from GitHub.
+#   ./firefox.sh            adds it, or updates it
+#   ./firefox.sh --remove   takes it away again
+set -euo pipefail
+# The version that was tried with LinacOS and Firefox 154.
+version=1e45e19f510edb8cde18fa84d6cd5319f60b086b
+
+if [ "$(id -u)" = 0 ]; then
+    echo "Run this as yourself, without sudo." >&2
+    exit 1
+fi
+
+# Every profile that was used, of Firefox from Ubuntu, Mozilla or Flathub.
+shopt -s nullglob
+used=("$HOME"/{snap/firefox/common/.mozilla,.mozilla,.var/app/org.mozilla.firefox/.mozilla,.var/app/org.mozilla.firefox/config/mozilla}/firefox/*/prefs.js
+    "${XDG_CONFIG_HOME:-$HOME/.config}"/mozilla/firefox/*/prefs.js)
+
+if [ ${#used[@]} = 0 ] && [ "${1:-}" != --remove ]; then
+    echo "There is no Firefox to change. If it is new, open it once first." >&2
+    exit 1
+fi
+
+# Everything this script writes says LinacOS, and it touches nothing else.
+ours() {
+    grep -qsE '(//|/\*) LinacOS' "$@"
+}
+remove() {
+    local css
+    for css in "$1"/chrome/user{Chrome,Content}.css; do
+        if ours "$css"; then
+            rm -rf "$css" "$1/chrome/MacTahoe"
+        fi
+    done
+    rmdir "$1/chrome" 2>/dev/null || true
+    if ours "$1/user.js"; then
+        sed -i --follow-symlinks '/ \/\/ LinacOS$/d' "$1/user.js"
+        [ -s "$1/user.js" ] || [ -L "$1/user.js" ] || rm "$1/user.js"
+    fi
+}
+
+if [ "${1:-}" = --remove ]; then
+    for prefs in "${used[@]}"; do
+        profile=${prefs%/*}
+        if ours "$profile"/{user.js,chrome/user{Chrome,Content}.css}; then
+            remove "$profile"
+            echo "Firefox has its own look again from its next start."
+        fi
+    done
+    exit
+fi
+
+# Whether the person has a style there, or settings that cannot be written.
+taken() {
+    local css
+    for css in "$1"/chrome/user{Chrome,Content}.css; do
+        if [ -e "$css" ] && ! ours "$css"; then
+            return 0
+        fi
+    done
+    [ -L "$1/chrome" ] || { [ -e "$1/user.js" ] && [ ! -w "$1/user.js" ]; }
+}
+profiles=()
+for prefs in "${used[@]}"; do
+    profile=${prefs%/*}
+    if taken "$profile"; then
+        echo "$profile has its own style or a locked user.js, so it stays as it is." >&2
+    else
+        profiles+=("$profile")
+    fi
+done
+[ ${#profiles[@]} != 0 ] || exit 1
+
+theme=$(mktemp -d)
+trap 'rm -rf "$theme"' EXIT
+echo "Downloading the theme"
+if ! wget -qO- "https://github.com/vinceliuice/MacTahoe-gtk-theme/archive/$version.tar.gz" |
+    tar -xz -C "$theme" --strip-components=3 --wildcards '*/other/firefox/MacTahoe' '*/other/firefox/user*.css'; then
+    echo "The theme could not be downloaded. Nothing was changed." >&2
+    exit 1
+fi
+# See-through menus show the page behind their words.
+sed -i 's|^/\*\(@import "MacTahoe/solid-menus.css";\)|\1|' "$theme/userChrome.css"
+sed -i '1i /* LinacOS replaces this file on every update. */' "$theme"/user{Chrome,Content}.css
+
+for profile in "${profiles[@]}"; do
+    remove "$profile"
+    if [ -s "$profile/user.js" ] && [ -n "$(tail -c 1 "$profile/user.js")" ]; then
+        echo >> "$profile/user.js"
+    fi
+    for key in toolkit.legacyUserProfileCustomizations.stylesheets svg.context-properties.content.enabled; do
+        echo "user_pref(\"$key\", true); // LinacOS"
+    done >> "$profile/user.js"
+    mkdir -p "$profile/chrome"
+    cp -r "$theme"/{userChrome.css,userContent.css,MacTahoe} "$profile/chrome/"
+done
+echo "Done. Close Firefox and open it again to see it."

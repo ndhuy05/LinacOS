@@ -175,6 +175,19 @@ of your screens. That scale also counts for other people on this computer who ne
 Ubuntu still checks the password; LinacOS only changes how the screen looks. If that look fails to load,
 you get Ubuntu's own login screen.
 
+### Firefox
+
+Firefox draws its own window, so its look is a step of its own too:
+
+```sh
+./firefox.sh
+```
+
+It downloads the Firefox theme of MacTahoe, 6 MB, and adds it to your Firefox profiles. A profile that already
+has a style of its own stays as it is. Close Firefox and open it again to see the theme. Your own changes
+belong in `chrome/customChrome.css` in the profile, which updates keep. A new version of Firefox can break parts
+of the theme. `./firefox.sh --remove` takes it away again.
+
 ## Keys
 
 | Key | What it does |
@@ -206,7 +219,8 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
   others.
 - The menus of an app are the same for every app. They send the usual shortcuts, because apps on Ubuntu do
   not share their own menus.
-- Firefox, apps from the App Center and apps such as VS Code draw their own windows, so they keep their look.
+- Apps from the App Center and apps such as VS Code draw their own windows, so they keep their look. So does
+  Firefox without [its own step](#firefox).
 - The text size of Ubuntu changes apps but not LinacOS. If everything looks small, choose a larger scale in
   Settings, Displays instead.
 - Windows that lie hidden behind an app are still drawn, because the glass needs them. That costs some work
@@ -223,6 +237,7 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 ## Tests
 
 `gjs -m tests/test.js` runs the tests of the calculator, the search, the layouts and the shapes.
+`tests/firefox.sh` tests `firefox.sh` in a made-up home folder.
 
 ## Credits
 
@@ -230,6 +245,8 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
   [Glass Shell](https://github.com/mzslav/glass-shell), used under MIT and changed. It is in
   `linacos@ndhuy05/engine`. The glass itself comes from
   [RustyMacOS](https://github.com/ndhuy05/RustyMacOS), the same idea for Windows.
+- The look of Firefox is the theme of [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme) by
+  vinceliuice, under MIT. `firefox.sh` downloads it, so it is not in this repository.
 - The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License.
 - The wallpapers in the pictures come with Ubuntu: Big Dipper by mizuno-as and Bluebells Suspended In Time by
   mendhak, both under CC BY-SA 4.0.
