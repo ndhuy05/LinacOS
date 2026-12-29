@@ -81,6 +81,8 @@ if ! wget -qO- "https://github.com/vinceliuice/MacTahoe-gtk-theme/archive/$versi
 fi
 # See-through menus show the page behind their words.
 sed -i 's|^/\*\(@import "MacTahoe/solid-menus.css";\)|\1|' "$theme/userChrome.css"
+# These would style every website too, such as the chat field of YouTube.
+sed -i -e '1i @-moz-document url-prefix("about:"), url-prefix("chrome:"), url-prefix("resource:") {' -e '$a }' "$theme"/MacTahoe/pages/{common,reader}.css
 sed -i '1i /* LinacOS replaces this file on every update. */' "$theme"/user{Chrome,Content}.css
 
 for profile in "${profiles[@]}"; do
