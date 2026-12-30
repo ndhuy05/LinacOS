@@ -4,13 +4,30 @@ import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {put, rect} from './draw.js';
 import {dial} from './light.js';
+import {Mover} from './mover.js';
 import {quick} from './quick.js';
+import {Spring} from './spring.js';
 
 const twoWay = GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE;
 
 export function track(parent, value, from, to, y, name) {
     const s = put(new Slider(value), rect(from, y - 12, to - from, 24), parent);
     s.accessible_name = name;
+    // It swells while it is dragged.
+    const size = new Spring(1, 26, 0.5);
+    const mover = new Mover(s, dt => {
+        const moving = size.step(dt);
+        s._barLevelHeight = s.get_theme_node().get_length('-barlevel-height') * size.x;
+        s.queue_repaint();
+        return moving;
+    });
+    const swell = to => {
+        size.to(to);
+        mover.go();
+    };
+    s.connect('drag-begin', () => swell(2));
+    s.connect('drag-end', () => swell(1));
+    s.connect('destroy', () => mover.stop());
     return s;
 }
 

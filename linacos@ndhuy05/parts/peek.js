@@ -51,7 +51,8 @@ export class Peek {
             this.want = null;
             return;
         }
-        const fresh = !this.item, u = env.unit, ink = inks('menu');
+        const fresh = !this.item, other = !fresh && this.item !== item, u = env.unit, ink = inks('menu');
+        const was = this.root.x + this.root.translation_x + this.root.width / 2;
         this.item = item;
         const {middle, left, right, foot} = this.place(item);
         const cells = strip(own.map(w => [w.get_frame_rect().width / u, w.get_frame_rect().height / u]), right - left - 2 * AIR);
@@ -68,6 +69,12 @@ export class Peek {
             this.root.set({opacity: 0, translation_y: 8 * u});
             this.root.ease({opacity: 255, translation_y: 0, duration: 150, mode: EASE});
             this.changed();
+        } else if (other) {
+            // From the icon before it glides over.
+            this.root.translation_x = was - this.root.x - this.root.width / 2;
+            this.root.ease({translation_x: 0, duration: 260, mode: EASE});
+            this.body.opacity = 0;
+            this.body.ease({opacity: 255, duration: 160, mode: EASE});
         }
     }
 

@@ -1,6 +1,7 @@
 // Everything that pops up: panes of glass with writing on them, which take the keyboard and close when
 // something else is pressed. There is only one at a time.
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -8,10 +9,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {EASE, put, rect} from './draw.js';
 import {env} from './env.js';
 import {Glass} from './glass.js';
+import {fence, swing} from './motion.js';
 
 let current = null;
 export const openSheet = () => current;
 export const closeSheet = ms => current?.close(ms);
+
+// Where the last press on one was, for what opens because of it.
+let spot = null;
+export const pressedAt = () => spot && GLib.get_monotonic_time() - spot.when < 2e6 ? spot.at : null;
 
 export class Sheet {
     /**
@@ -43,6 +49,11 @@ export class Sheet {
                 this.close();
             return Clutter.EVENT_STOP;
         };
+        this.root.connect('captured-event', (_, e) => {
+            if ([Clutter.EventType.BUTTON_RELEASE, Clutter.EventType.TOUCH_END].includes(e.type()))
+                spot = {at: e.get_coords(), when: GLib.get_monotonic_time()};
+            return Clutter.EVENT_PROPAGATE;
+        });
         this.root.connect('button-press-event', (_, e) => down(e));
         this.root.connect('touch-event', (_, e) => e.type() === Clutter.EventType.TOUCH_BEGIN ? down(e) : Clutter.EVENT_PROPAGATE);
         if (over)
@@ -68,8 +79,11 @@ export class Sheet {
         this.glass.set(panes, shade);
     }
 
-    /** Shows it, falling `drop` points into place while it fades in over `ms`. */
-    open(ms = 0, drop = 0) {
+    /**
+     * Shows it over `ms`. It grows from `k` of its size at the point `x`, `y` of the stage, or comes
+     * from `aside` points at its right, and goes back there when it closes. With `free` the keyboard and the pointer are not its own before `seize()`.
+     */
+    open(ms = 0, {x = 0, y = 0, k = 1, aside = 0, shows = ms * 0.7, free = false} = {}) {
         current?.close(0);
         current = this;
         Main.messageTray.bannerBlocked = this.quiet;
@@ -77,31 +91,47 @@ export class Sheet {
             Main.uiGroup.insert_child_above(this.root, global.window_group);
         else
             Main.layoutManager.addTopChrome(this.root);
-        this.grab = Main.pushModal(this.root, {actionMode: Shell.ActionMode.POPUP});
-        this.root.grab_key_focus();
+        if (!free)
+            this.seize();
+        this.k = k;
+        this.aside = aside * env.unit;
+        if (aside) {
+            const m = Main.layoutManager.currentMonitor;
+            fence(this.root, () => m.x + m.width, true);
+        }
+        this.root.set_pivot_point(x * env.unit / this.root.width, y * env.unit / this.root.height);
         this.moved = Main.layoutManager.connect('monitors-changed', () => this.close(0));
         if (ms) {
-            this.root.opacity = 0;
-            this.root.translation_y = -drop * env.unit;
-            this.root.ease({opacity: 255, translation_y: 0, duration: ms, mode: EASE});
+            this.root.set({opacity: 0, scale_x: k, scale_y: k, translation_x: this.aside});
+            this.root.ease({opacity: 255, duration: shows, mode: EASE});
+            this.root.ease({scale_x: 1, scale_y: 1, translation_x: 0, duration: ms});
+            swing(this.root, 'scale-x', 'scale-y', 'translation-x');
         }
         return this;
+    }
+
+    seize() {
+        this.grab = Main.pushModal(this.root, {actionMode: Shell.ActionMode.POPUP});
+        this.root.grab_key_focus();
     }
 
     close(ms = this.fade) {
         if (current !== this)
             return;
         current = null;
-        Main.popModal(this.grab);
+        if (this.grab)
+            Main.popModal(this.grab);
         Main.messageTray.bannerBlocked = false;
         Main.layoutManager.disconnect(this.moved);
         // A second click must not press a button again while it fades.
         Shell.util_set_hidden_from_pick(this.root, true);
         this.closed?.();
-        const {root} = this;
-        if (ms)
+        const {root} = this, k = (1 + this.k) / 2;
+        if (ms) {
+            root.ease({scale_x: k, scale_y: k, translation_x: this.aside, duration: ms, mode: EASE});
             root.ease({opacity: 0, duration: ms, mode: EASE, onComplete: () => root.destroy()});
-        else
+        } else {
             root.destroy();
+        }
     }
 }

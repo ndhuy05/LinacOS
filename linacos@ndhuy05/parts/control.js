@@ -8,11 +8,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {settings} from '../lib/apps.js';
-import {box, EASE, fill, icon, inks, measure, MEDIUM, press, put, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
+import {box, EASE, fill, icon, inks, measure, MEDIUM, press, put, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {forget} from '../lib/light.js';
+import {swing} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {openSheet, Sheet} from '../lib/sheet.js';
@@ -82,7 +83,7 @@ export function openControl(shell) {
     const more = (r, which) => () => {
         sheet.close();
         openPanel(which, {
-            on: m.index, x: sheet.x + r.x, y: sheet.y + r.y, ms: 200, quiet: true, closed: shell.bar.light('control'), outside: (x, y) => shell.bar.outside(x, y),
+            on: m.index, x: sheet.x + r.x, y: sheet.y + r.y, ms: 200, tile: r, quiet: true, closed: shell.bar.light('control'), outside: (x, y) => shell.bar.outside(x, y),
         });
     };
 
@@ -198,40 +199,53 @@ export function openControl(shell) {
         {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
         {r: at.display, radius: 25, draw: line(at.display, 'Display', light, 'display')},
         {r: at.sound, radius: 25, draw: line(at.sound, 'Sound', sound, 'sound')},
-        ...my + 38 + 544 <= shell.dock.roof(m.index) ? [{r: at.glass, radius: 25, draw: line(at.glass, 'Liquid Glass', glass)}] : [],
+        ...my + TOP + 540 <= shell.dock.roof(m.index) ? [{r: at.glass, radius: 25, draw: line(at.glass, 'Liquid Glass', glass)}] : [],
     ];
     const places = tiles();
     const swell = places.map(() => new Spring(0, 24, 0.45));
+    // They come one after another, those at the sign of the bar first, and go in the same way.
+    const bloom = places.map(() => new Spring(0, 21, 0.72));
+    const lag = ({r}) => Math.hypot(WIDE - r.x - r.w, r.y) / 7000;
+    let age = 0;
     // Its longer side gets 5 points longer.
-    const size = i => 1 + 5 * swell[i].x / Math.max(places[i].r.w, places[i].r.h);
+    const push = i => 1 + 5 * swell[i].x / Math.max(places[i].r.w, places[i].r.h);
+    const size = i => push(i) * (0.7 + 0.3 * bloom[i].x);
     const panes = () => places.map(({r, radius}, i) => {
         const k = size(i), [w, h] = [r.w * k, r.h * k];
         return {make: 'tile', ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
     });
     const sheet = new Sheet({
-        name: 'control', x: mx + mw - 2 - WIDE, y: my + 30, shade: 'tile', quiet: true, panes: panes(),
+        name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, fade: 200, shade: 'tile', quiet: true, panes: panes(),
         outside: (x, y) => shell.bar.outside(x, y),
         closed() {
             dark();
-            mover.stop();
             soon?.();
+            bloom.forEach(s => s.to(0));
+            age = 0;
+            mover.go();
             signals.forEach(([o, id]) => o.disconnect(id));
         },
     });
     const views = places.map(({r}) => box(sheet.body, r));
     views.forEach(v => v.set_pivot_point(0.5, 0.5));
     const mover = new Mover(sheet.root, dt => {
-        const moving = swell.map(s => !s.still && s.step(dt)).some(Boolean);
+        age += dt;
+        const moving = [
+            ...swell.map(s => !s.still && s.step(dt)),
+            ...bloom.map((s, i) => !s.still && (age < lag(places[i]) || s.step(dt))),
+        ].some(Boolean);
         sheet.set(panes(), 'tile');
         views.forEach((v, i) => {
-            const k = size(i);
-            v.set_scale(k, k);
+            const k = push(i);
+            v.set_scale(size(i), size(i));
+            v.opacity = 255 * Math.min(Math.max(bloom[i].x, 0), 1);
             // Writing holds still: letters that are drawn larger show slivers of each other.
             for (const t of v.get_children().filter(c => c instanceof St.Label))
                 t.set({scale_x: 1 / k, scale_y: 1 / k, translation_x: (t.x - v.width / 2) * (1 / k - 1), translation_y: (t.y - v.height / 2) * (1 / k - 1)});
         });
         return moving;
     });
+    sheet.root.connect('destroy', () => mover.stop());
     const bulge = (i, to) => {
         swell[i]?.to(to);
         mover.go();
@@ -260,8 +274,11 @@ export function openControl(shell) {
     if (quick.music)
         signals.push([quick.music, quick.music.connect('player-removed', again)]);
     const dark = shell.bar.light('control');
+    bloom.forEach(s => s.to(1));
     draw();
-    return sheet.open(200, 8);
+    sheet.open(175, {x: mx + mw - 110, y: my + 15, k: 0.9, shows: 300});
+    mover.go();
+    return sheet;
 }
 
 /** The tile that shows for a moment how loud or bright it is now. */
@@ -294,12 +311,14 @@ export class Level {
             this.root.add_child(new Glass([{make: 'tile', ...rect(0, 0, 292, 64), r: 25}], 'tile'));
             this.body = box(this.root, rect(0, 0, 292, 64));
             Main.layoutManager.addTopChrome(this.root);
-            this.root.opacity = 0;
+            // Out of the bar, and back into it.
+            this.root.set_pivot_point(0.8, -0.3);
+            this.root.set({opacity: 0, scale_x: 0.8, scale_y: 0.8});
         }
         // Below a notification, which comes to the same corner.
         const {_banner: note, _bannerBin: bin} = Main.messageTray;
         const top = note && m === primaryMonitor ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
-        put(this.root, rect((m.x + m.width) / u - 306, Math.max(m.y / u + 42, top / u + 8), 292, 64));
+        put(this.root, rect((m.x + m.width) / u - 292 - SIDE, Math.max(m.y / u + TOP, top / u), 292, 64));
         this.body.destroy_all_children();
         const dim = inks('tile').dim;
         text(this.body, name, rect(16, 9.5, 260, 17), 12.5, SEMI, WHITE);
@@ -316,13 +335,15 @@ export class Level {
         }
         this.root.remove_all_transitions();
         this.root.ease({opacity: 255, duration: 120, mode: EASE});
+        this.root.ease({scale_x: 1, scale_y: 1, duration: 320});
+        swing(this.root, 'scale-x', 'scale-y');
         this.unhide = later(1500, () => this.hide(225));
     }
 
     hide(ms) {
         this.unhide?.();
         const {root} = this;
-        root?.ease({opacity: 0, duration: ms, mode: EASE, onComplete: () => {
+        root?.ease({opacity: 0, scale_x: 0.88, scale_y: 0.88, duration: ms, mode: EASE, onComplete: () => {
             root.destroy();
             if (this.root === root)
                 this.root = null;

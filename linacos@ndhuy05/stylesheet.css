@@ -10,7 +10,7 @@
 .linacos-light .linacos-panel .slider { -barlevel-background-color: rgba(0, 0, 0, 0.14); -barlevel-active-background-color: #007aff; -barlevel-overdrive-color: #007aff; color: #007aff; }
 .linacos-panel StIcon { -st-icon-style: symbolic; }
 
-.linacos-banners .notification-banner, .linacos-banners .notification-banner:hover, .linacos-banners .notification-banner:focus, .linacos-banners .notification-banner:active { width: 344px; min-height: 58px; margin: 12px 16px; padding: 0; border: none; border-radius: 19.5px; background-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 12.5px; font-weight: 440; }
+.linacos-banners .notification-banner, .linacos-banners .notification-banner:hover, .linacos-banners .notification-banner:focus, .linacos-banners .notification-banner:active { width: 344px; min-height: 58px; margin: 8px; padding: 0; border: none; border-radius: 19.5px; background-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 12.5px; font-weight: 440; }
 .linacos-light .linacos-banners .notification-banner, .linacos-light .linacos-banners .notification-banner StLabel { color: rgba(0, 0, 0, 0.9); }
 .linacos-dark .linacos-banners .notification-banner, .linacos-dark .linacos-banners .notification-banner StLabel { color: rgba(255, 255, 255, 0.9); }
 .linacos-banners .notification-banner .message-box { padding: 11px 16px 11px 13px; margin: 0; spacing: 12px; }
@@ -26,6 +26,8 @@
 .linacos .linacos-field, .linacos .linacos-field:focus, .linacos .linacos-field:hover { background-color: transparent; border: none; box-shadow: none; padding: 0; font-size: 22px; font-weight: 440; caret-size: 2px; selection-background-color: #007aff; selected-color: white; }
 
 .linacos-on .popup-menu-boxpointer, .linacos-on .candidate-popup-boxpointer { -arrow-rise: 0; -arrow-base: 0; -arrow-border-width: 0; -arrow-background-color: transparent; -arrow-border-color: transparent; -arrow-box-shadow: none; }
+.linacos-on .popup-menu-boxpointer.panel-menu { -boxpointer-gap: 8px; }
+.linacos-shot { background-color: white; border-radius: 7px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
 .linacos-on .popup-menu-content { background-color: transparent; border: none; box-shadow: none; border-radius: 12px; padding: 5px; margin: 0; }
 .linacos-on .popup-menu-item { font-family: "Inter Variable", sans-serif; font-size: 12.5px; font-weight: 440; min-height: 24px; padding: 0 11px; margin: 0; border-radius: 7.5px; spacing: 8px; }
 .linacos-light .popup-menu-item { color: rgba(0, 0, 0, 0.9); }

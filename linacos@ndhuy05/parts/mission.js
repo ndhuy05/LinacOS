@@ -14,13 +14,14 @@ import {later} from '../lib/later.js';
 import {arrange} from '../lib/layout.js';
 import {closeSheet, openSheet, Sheet} from '../lib/sheet.js';
 
-const IN_MS = 280, OUT_MS = 200;
-const {EASE_OUT_CUBIC, EASE_IN_CUBIC} = Clutter.AnimationMode;
+const IN_MS = 400, OUT_MS = 300, SLIDE_MS = 380;
+const {EASE_OUT_QUART, EASE_OUT_QUINT, EASE_IN_OUT_CUBIC} = Clutter.AnimationMode;
 
-export function openMission(shell) {
+/** With `held` it stays where `pull` puts it, from 0 to 1, until `land` tells where it goes. */
+export function openMission(shell, held = false) {
     const u = env.unit, {monitors, primaryIndex} = Main.layoutManager;
     const inPoints = a => rect(a.x / u, a.y / u, a.width / u, a.height / u);
-    let shots = [], over = null, leaving = false;
+    let shots = [], over = null, leaving = false, lanes = [];
     const gone = new Set();
 
     const sheet = new Sheet({
@@ -64,7 +65,7 @@ export function openMission(shell) {
 
     const shotAt = (x, y) => shots.findLast(({to: r}) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
     const hover = shot => {
-        if (leaving || shot === over || !shot && !over)
+        if (leaving || held || shot === over || !shot && !over)
             return;
         over = shot ?? null;
         body.destroy_all_children();
@@ -103,8 +104,35 @@ export function openMission(shell) {
         }
     };
 
-    const gather = ms => {
-        stage.destroy_all_children();
+    const place = ({view, home, to}, p, ease) => {
+        const at = (a, b) => a + (b - a) * p;
+        const end = {x: at(home.x, to.x * u), y: at(home.y, to.y * u), scale_x: at(1, to.w * u / home.width), scale_y: at(1, to.h * u / home.height)};
+        ease ? view.ease({...end, ...ease}) : view.set(end);
+    };
+
+    /** Finds the windows and their places, over `ms`. With `side` they come from the right, 1, or the left, -1. */
+    const gather = (ms, side = 0) => {
+        const was = new Map(shots.map(({actor, view}) => [actor, {x: view.x, y: view.y, scale_x: view.scale_x, scale_y: view.scale_y}]));
+        const old = lanes;
+        // One for each screen, as with GNOME only the main one may have several desktops.
+        lanes = monitors.map((m, i) => {
+            const slides = side && (i === primaryIndex || !Meta.prefs_get_workspaces_only_on_primary());
+            const [frame, lane] = [new St.Widget(), new St.Widget()];
+            frame.add_child(lane);
+            stage.add_child(frame);
+            if (!slides) {
+                old[i]?.frame.destroy();
+                return {frame, lane, slides};
+            }
+            const how = {duration: SLIDE_MS, mode: EASE_IN_OUT_CUBIC};
+            // First, as a slide that is under way takes its clip along when it ends.
+            old[i].lane.ease({translation_x: -side * m.width, ...how, onStopped: () => old[i].frame.destroy()});
+            for (const {frame: f} of [old[i], {frame}])
+                f.set_clip(m.x, m.y, m.width, m.height);
+            lane.translation_x = side * m.width;
+            lane.ease({translation_x: 0, ...how, onStopped: () => frame.remove_clip()});
+            return {frame, lane, slides};
+        });
         shots = [];
         over = null;
         const space = global.workspace_manager.get_active_workspace();
@@ -118,19 +146,21 @@ export function openMission(shell) {
             mine.sort((a, b) => middle(a) - middle(b));
             const top = m.y + 48 + spaces, foot = shell.dock.roof(i);
             const places = arrange(mine.map(([, w]) => [w.get_frame_rect().width / u, w.get_frame_rect().height / u]), rect(m.x + 18, top, m.w - 36, foot - 38 - top), 13, 38);
-            mine.forEach(([actor, win], n) => shots.push({actor, win, app: Shell.WindowTracker.get_default().get_window_app(win), to: places[n]}));
+            mine.forEach(([actor, win], n) => shots.push({actor, win, on: i, app: Shell.WindowTracker.get_default().get_window_app(win), to: places[n]}));
         });
         // They lie on each other as the windows do.
         const order = all.map(([a]) => a);
         for (const shot of [...shots].sort((a, b) => order.indexOf(a.actor) - order.indexOf(b.actor))) {
-            const {actor, win, to} = shot;
+            const {actor, win, on} = shot;
             const frame = win.get_frame_rect(), whole = win.get_buffer_rect();
             const view = new Clutter.Actor({x: frame.x, y: frame.y, width: frame.width, height: frame.height});
             view.add_child(new Clutter.Clone({source: actor, x: whole.x - frame.x, y: whole.y - frame.y, width: whole.width, height: whole.height}));
-            stage.add_child(view);
+            lanes[on].lane.add_child(view);
             shot.view = view;
             shot.home = frame;
-            view.ease({x: to.x * u, y: to.y * u, scale_x: to.w * u / frame.width, scale_y: to.h * u / frame.height, duration: ms, mode: EASE_OUT_CUBIC});
+            if (was.has(actor))
+                view.set(was.get(actor));
+            place(shot, held ? 0 : 1, {duration: lanes[on].slides ? 0 : ms, mode: EASE_OUT_QUINT});
         }
         body.destroy_all_children();
         glass.set([]);
@@ -143,53 +173,98 @@ export function openMission(shell) {
             return;
         hover(null);
         leaving = true;
-        later(shots.length ? OUT_MS : 0, () => sheet.close(90));
+        // The windows are back in their places by then, and a fade would show through them.
+        later(shots.length ? OUT_MS : 0, () => sheet.close(shots.length ? 0 : 90));
         if (shot) {
-            stage.set_child_above_sibling(shot.view, null);
+            lanes[shot.on].lane.set_child_above_sibling(shot.view, null);
             Main.activateWindow(shot.win);
         }
         body.ease({opacity: 0, duration: OUT_MS});
-        for (const {view, home} of shots)
-            view.ease({x: home.x, y: home.y, scale_x: 1, scale_y: 1, duration: OUT_MS, mode: EASE_IN_CUBIC});
+        shots.forEach(s => place(s, 0, {duration: OUT_MS, mode: EASE_OUT_QUART}));
     };
     sheet.leave = () => leave(null);
+    sheet.pull = p => {
+        if (leaving)
+            return;
+        held = true;
+        ring.opacity = 0;
+        body.opacity = glass.opacity = 255 * p;
+        shots.forEach(s => place(s, p));
+    };
+    sheet.land = up => {
+        if (leaving)
+            return;
+        if (!up) {
+            leave(null);
+            return;
+        }
+        held = false;
+        if (!sheet.grab)
+            sheet.seize();
+        glass.opacity = 255;
+        body.ease({opacity: 255, duration: OUT_MS});
+        shots.forEach(s => place(s, 1, {duration: OUT_MS, mode: EASE_OUT_QUART}));
+    };
     const manager = global.workspace_manager;
+    let desktop = manager.get_active_workspace_index();
     const signals = [
-        [manager, manager.connect('active-workspace-changed', () => gather(0))],
-        [manager, manager.connect('notify::n-workspaces', () => !leaving && gather(0))],
+        [manager, manager.connect('active-workspace-changed', () => {
+            const from = desktop;
+            desktop = manager.get_active_workspace_index();
+            if (!leaving)
+                gather(IN_MS, Math.sign(desktop - from));
+        })],
+        [manager, manager.connect('notify::n-workspaces', () => !leaving && gather(IN_MS))],
         [global.display, global.display.connect('window-created', () => leave(null))],
         [global.window_manager, global.window_manager.connect('destroy', (_, actor) => {
             gone.add(actor);
             if (!leaving)
-                gather(0);
+                gather(IN_MS);
         })],
     ];
-    gather(IN_MS);
-    sheet.open();
+    // First, as nothing moves that is not on the stage.
+    sheet.open(0, {free: held});
+    gather(held ? 0 : IN_MS);
+    if (held)
+        sheet.pull(0);
     return sheet;
 }
 
-/** Three fingers up open it, down close it. */
+/** Three fingers up open it, down close it, and it moves along with them. */
 export class Swipe {
     constructor(shell) {
-        this.tracker = new SwipeTracker(global.stage, Clutter.Orientation.VERTICAL, Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, {allowDrag: false, allowScroll: false});
-        const shown = () => openSheet()?.name === 'mission';
-        this.tracker.connect('begin', t => {
-            const at = shown() ? 1 : 0;
+        this.shell = shell;
+        this.tracker = this.follow(global.stage);
+    }
+
+    follow(actor) {
+        const tracker = new SwipeTracker(actor, Clutter.Orientation.VERTICAL, Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, {allowDrag: false, allowScroll: false});
+        tracker.connect('begin', t => {
+            const shown = openSheet()?.name === 'mission', at = shown ? 1 : 0;
+            if (!shown) {
+                closeSheet(0);
+                openMission(this.shell, true);
+            }
+            this.sheet = openSheet();
             t.confirmSwipe(global.screen_height, [0, 1], at, at);
         });
-        this.tracker.connect('end', (_, _ms, to) => {
-            if (to > 0.5 && !shown()) {
-                closeSheet(0);
-                openMission(shell);
-            } else if (to < 0.5 && shown()) {
-                openSheet().leave();
+        tracker.connect('update', (_, p) => this.sheet === openSheet() && this.sheet?.pull(p));
+        tracker.connect('end', (_, _ms, to) => {
+            const {sheet} = this;
+            if (!sheet || sheet !== openSheet())
+                return;
+            sheet.land(to > 0.5);
+            // Once it is open the stage does not hear of the fingers. Any sooner both would.
+            if (to > 0.5 && !sheet.own) {
+                sheet.own = this.follow(sheet.root);
+                sheet.root.connect('destroy', () => sheet.own.destroy());
             }
         });
+        return tracker;
     }
 
     destroy() {
-        this.tracker.destroy?.();
+        this.tracker.destroy();
         this.tracker.enabled = false;
     }
 }

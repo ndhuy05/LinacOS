@@ -56,3 +56,6 @@ export function strip(sizes, wide) {
         return {x, w: cell, high: H * k, pic: {x: x + (cell - w * s) / 2, y: (H * k - h * s) / 2, w: w * s, h: h * s}};
     });
 }
+
+/** Places above each other from 0, 0 for as many of `n` things as fit into `room`, bending to the right. */
+export const fan = (n, room, step) => Array.from({length: Math.min(n, Math.floor(room / step), 10)}, (_, i) => ({x: 1.1 * i * i, y: i && -i * step}));

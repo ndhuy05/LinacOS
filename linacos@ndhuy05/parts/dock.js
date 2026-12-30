@@ -9,11 +9,12 @@ import {getAppFavorites} from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {appIcon, FILES, lookup, open, placeIcon, system} from '../lib/apps.js';
-import {css, inks, measure, put, rect, REGULAR, text} from '../lib/draw.js';
+import {css, inks, measure, put, rect, REGULAR, text, TOP} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {factor, place} from '../lib/lens.js';
+import {swing} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {settle} from '../lib/screens.js';
 import {openSheet} from '../lib/sheet.js';
@@ -21,9 +22,10 @@ import {Spring} from '../lib/spring.js';
 import {now, windowsOf} from '../lib/windows.js';
 import {actionsOf, closeAll, LINE, openMenu, r} from './menus.js';
 import {Peek} from './peek.js';
+import {openStack} from './stack.js';
 
 const GAP = 3.7, END = 7.5, BELOW = 5.2, LARGEST = 1.7;
-const HOP_MS = 650, HOPS = 14;
+const HOP_MS = 700, HOPS = 14, HOLD_MS = 350;
 const TRASH = 'trash:///';
 
 class Dock {
@@ -31,9 +33,13 @@ class Dock {
         this.shell = shell;
         this.index = index;
         this.items = [];
+        this.leaving = [];
+        this.first = true;
         this.pointer = null;
         this.swell = new Spring(0, 26, 1);
-        this.slide = new Spring(0, 12, 1);
+        this.slide = new Spring(0, 19, 1);
+        // How large the name of a held icon is.
+        this.pop = new Spring(1, 22, 0.5);
         this.root = new St.Widget({name: 'linacos-dock', style_class: 'linacos'});
         this.glass = new Glass();
         this.hit = new St.Widget({reactive: true, accessible_name: 'Dock', name: 'linacos-dock-hit'});
@@ -92,6 +98,7 @@ class Dock {
         if (!m)
             return;
         this.screen = rect(m.x / u, m.y / u, m.width / u, m.height / u);
+        const was = this.size;
         this.size = env.settings.get_int('dock-size');
         this.hides = env.settings.get_boolean('autohide');
         this.high = this.size + 20;
@@ -101,11 +108,28 @@ class Dock {
         this.base = this.top + this.high - 10;
         put(this.root, rect(this.screen.x, this.screen.y + this.screen.h - this.room, this.screen.w, this.room));
         put(this.edge, rect(this.screen.x, this.screen.y + this.screen.h - 2, this.screen.w, this.hides ? 2 : 0));
-        this.items.forEach(i => i.actor.destroy());
+        [...this.items, ...this.leaving].forEach(i => i.actor.destroy());
         this.items = [];
+        this.leaving = [];
         this.refresh(true);
-        this.slide.jump(this.hides ? this.away : 0);
+        // It comes up from below after the login and the lock screen.
+        if (this.first)
+            this.slide.jump(this.away);
+        this.first = false;
+        // It grows or shrinks to another size.
+        if (was && was !== this.size && !this.drag) {
+            this.root.set_pivot_point(0.5, 1);
+            this.root.set_scale(was / this.size, was / this.size);
+            this.root.ease({scale_x: 1, scale_y: 1, duration: 320});
+            swing(this.root, 'scale-x', 'scale-y');
+        }
+        this.rise();
         put(this.strut, rect(this.screen.x + this.screen.w / 2 - 20, this.screen.y + this.screen.h - this.room + this.top, 40, this.hides ? 0 : this.room - this.top));
+        this.mover.go();
+    }
+
+    rise() {
+        this.slide.to(this.hides || Main.layoutManager._startingUp ? this.away : 0);
         this.mover.go();
     }
 
@@ -139,8 +163,14 @@ class Dock {
             old.delete(w.key);
             return item ? Object.assign(item, w) : this.make(w, first);
         });
-        for (const {actor} of old.values())
-            actor.ease({opacity: 0, duration: 160, onComplete: () => actor.destroy()});
+        for (const item of old.values()) {
+            item.grow.to(0);
+            this.leaving.push(item);
+            item.actor.ease({opacity: 0, duration: 260, onStopped: () => {
+                this.leaving = this.leaving.filter(i => i !== item);
+                item.actor.destroy();
+            }});
+        }
         for (const i of this.items) {
             const open_ = i.app && windowsOf(i.app).length > 0;
             if (i.dot && i.dot.opacity !== (open_ ? 255 : 0))
@@ -155,7 +185,7 @@ class Dock {
     make(w, first) {
         const {size} = this, big = size * LARGEST;
         const ink = inks('menu').dark ? [255, 255, 255] : [0, 0, 0];
-        const item = {...w, x: new Spring(0, 18, 0.86), grow: new Spring(first ? 1 : 0.2, 18, 0.86), fresh: true};
+        const item = {...w, x: new Spring(0, 18, 0.86), y: new Spring(0, 18, 0.86), grow: new Spring(first ? 1 : 0.2, 18, 0.86), fresh: true};
         item.actor = new St.Widget({opacity: first ? 255 : 0});
         this.icons.add_child(item.actor);
         if (w.kind === 'line') {
@@ -206,17 +236,17 @@ class Dock {
     step(dt) {
         const reach = 3 * this.size, p = this.pointer ?? this.last ?? 0;
         let moving = false;
-        for (const s of [this.swell, this.slide, ...this.ends, ...this.items.flatMap(i => [i.x, i.grow])])
+        for (const s of [this.swell, this.slide, this.pop, ...this.ends, ...this.items.flatMap(i => [i.x, i.y, i.grow]), ...this.leaving.map(i => i.grow)])
             moving = !s.still && s.step(dt) || moving;
         const k = this.swell.x;
         const shown = x => x + k * (place(x - p, reach) - (x - p));
-        for (const i of this.items) {
-            let [x, y] = [shown(i.x.x), 0];
+        for (const i of [...this.items, ...this.leaving]) {
+            let [x, y] = [shown(i.x.x), i.y.x];
             i.scale = i.kind === 'line' ? 1 : (1 + k * (factor(i.x.x - p, reach) - 1)) * i.grow.x;
             if (i.hop) {
                 i.hop.ms += dt * 1000;
                 const t = i.hop.ms % HOP_MS / HOP_MS;
-                y = -4 * t * (1 - t) * this.size / 2;
+                y -= 4 * t * (1 - t) * i.slot * i.scale * 0.24;
                 moving = true;
                 // It lands before it stops.
                 if (Math.floor(i.hop.ms / HOP_MS) > i.hop.last)
@@ -296,6 +326,7 @@ class Dock {
                 const [x, y] = at(e);
                 this.held = {item, x, y, button: e.get_button()};
                 item.pic.opacity = 153;
+                this.hold(this.held);
             }
             return Clutter.EVENT_STOP;
         });
@@ -305,7 +336,7 @@ class Dock {
             if (this.drag) {
                 this.drop();
             } else if (held) {
-                held.item.pic.opacity = 255;
+                this.free(held);
                 if (this.itemAt(at(e)[0]) === held.item)
                     this.choose(held.item, held.button === 2 || Boolean(e.get_state() & Clutter.ModifierType.CONTROL_MASK));
             }
@@ -321,7 +352,7 @@ class Dock {
         hit.connect('scroll-event', () => Clutter.EVENT_STOP);
         this.edge.connect('enter-event', () => {
             this.unhide?.();
-            this.unhide = later(200, () => {
+            this.unhide = later(280, () => {
                 this.slide.to(0);
                 this.mover.go();
                 this.hideSoon(1200);
@@ -335,7 +366,7 @@ class Dock {
         this.over = null;
         this.peek.point(null);
         if (this.held)
-            this.held.item.pic.opacity = 255;
+            this.free(this.held);
         this.held = null;
         this.swell.to(0);
         this.hideSoon(400);
@@ -351,6 +382,35 @@ class Dock {
                 this.slide.to(this.away);
                 this.mover.go();
             }
+        });
+    }
+
+    free({item}) {
+        item.pic.opacity = 255;
+        item.grow.to(1);
+        this.mover.go();
+    }
+
+    /** An icon swells while it is held, shows its name after a while, and then its menu. */
+    hold(held) {
+        const still = () => this.held === held && !this.drag;
+        held.item.grow.to(1.08);
+        this.mover.go();
+        later(HOLD_MS, () => {
+            if (!still())
+                return;
+            held.named = true;
+            held.item.grow.to(1.22);
+            this.pop.jump(0.3);
+            this.pop.to(1);
+            this.mover.go();
+            later(HOLD_MS, () => {
+                if (!still())
+                    return;
+                this.free(held);
+                this.held = null;
+                this.menu(held.item);
+            });
         });
     }
 
@@ -381,12 +441,16 @@ class Dock {
     }
 
     drop() {
-        const {item, grab, out, pos, pinned} = this.drag;
+        const {item, grab, out, pos, pinned, y} = this.drag;
         grab.dismiss();
         this.drag = null;
         const pins = getAppFavorites();
-        item.pic.opacity = 255;
+        this.free({item});
         item.x.jump(item.at);
+        // It flies back from where it was let go. One that is taken out goes there.
+        item.y.jump(y);
+        if (!out || !pinned || windowsOf(item.app).length)
+            item.y.to(0);
         if (out && pinned)
             pins._removeFavorite(item.key);
         else if (!out && pinned)
@@ -418,7 +482,7 @@ class Dock {
             this.shell.apps();
             break;
         case 'downloads':
-            open(GLib.filename_to_uri(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ?? GLib.get_home_dir(), null));
+            this.downloads(item, fresh);
             break;
         case 'trash':
             open(TRASH);
@@ -426,6 +490,16 @@ class Dock {
         default:
             this.start(item, fresh);
         }
+    }
+
+    downloads(item, whole) {
+        const uri = GLib.filename_to_uri(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ?? GLib.get_home_dir(), null);
+        const {x, y, h} = this.screen, top = y + h - this.room, foot = this.above(item).foot;
+        if (whole)
+            open(uri);
+        else
+            openStack(uri, {x: x + item.at, y: top + this.base - this.size / 2, foot, room: foot - y - TOP, left: x + 8, there: () => !this.gone,
+                outside: (...at) => this.shell.bar.outside(...at)});
     }
 
     start(item, fresh) {
@@ -443,12 +517,12 @@ class Dock {
         }
     }
 
-    /** Has the icon of a program hop until it has a window. */
-    bounce(app) {
+    /** Has the icon of a program hop until it has a window, or `hops` times. */
+    bounce(app, hops = HOPS) {
         const item = this.items.find(i => i.app === app);
         if (!item || !St.Settings.get().enable_animations)
             return;
-        item.hop = {ms: 0, last: HOPS - 1};
+        item.hop = {ms: 0, last: hops - 1};
         this.mover.go();
     }
 
@@ -470,7 +544,7 @@ class Dock {
         if (item.kind === 'trash') {
             rows = [r('Open', () => open(TRASH)), LINE, r('Empty Trash…', () => this.empty(), {icon: 'user-trash-symbolic', live: this.full})];
         } else if (!app) {
-            rows = [r('Open', () => this.choose(item))];
+            rows = [r('Open', () => this.choose(item, true))];
         } else {
             const pinned = pins.isFavorite(item.key);
             rows = [
@@ -487,7 +561,7 @@ class Dock {
             ];
         }
         this.over = null;
-        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
+        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, ms: 110, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
         this.drawName();
     }
 
@@ -523,7 +597,7 @@ class Dock {
     }
 
     drawName() {
-        const item = this.drag || this.held || this.peek.item ? null : this.over;
+        const item = this.drag || this.held && !this.held.named || this.peek.item ? null : this.over;
         if (item !== this.named) {
             this.named = item;
             this.name.destroy_all_children();
@@ -537,8 +611,11 @@ class Dock {
         if (!item)
             return;
         const [x, y] = [item.at - this.wide / 2, this.tipOf(item) - 40];
-        this.tip.set([{make: 'label', ...rect(x, y, this.wide, 26.3), r: 13.15, round: true}]);
-        this.name.set_position(x * env.unit, y * env.unit);
+        // It pops up from right above the icon.
+        const k = this.pop.x, [px, py] = [item.at - this.wide * k / 2, y + 26.3 * (1 - k)];
+        this.tip.set([{make: 'label', ...rect(px, py, this.wide * k, 26.3 * k), r: 13.15 * k, round: true}]);
+        this.name.set_position(px * env.unit, py * env.unit);
+        this.name.set_scale(k, k);
     }
 
     /** Where it begins, for what must end above it. */
@@ -547,6 +624,7 @@ class Dock {
     }
 
     destroy() {
+        this.held = null;
         this.drag?.grab.dismiss();
         this.unwatch();
         this.soon?.();
@@ -571,24 +649,20 @@ export class Docks {
         };
         this.signals = [
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', build)],
-            [global.window_manager, global.window_manager.connect('minimize', (_, actor) => this.shrink(actor))],
+            [Main.layoutManager, Main.layoutManager.connect('startup-complete', () => this.all.forEach(d => d.rise()))],
+            // Once for a program that wants to be seen.
+            ...['window-demands-attention', 'window-marked-urgent'].map(what => [global.display, global.display.connect(what, (_, win) => {
+                const app = Shell.WindowTracker.get_default().get_window_app(win);
+                if (app !== Shell.WindowTracker.get_default().focus_app)
+                    this.bounce(app, 1);
+            })]),
         ];
         build();
     }
 
-    /** GNOME fades a window long before it is at its icon. This keeps it solid on the way. */
-    shrink(actor) {
-        // A window that fills the screen only fades.
-        if (!actor.get_transition('scale-x'))
-            return;
-        const {EASE_IN_QUINT, EASE_IN_OUT_CUBIC} = Clutter.AnimationMode;
-        for (const name of ['x', 'y', 'scale-x', 'scale-y', 'opacity'])
-            actor.get_transition(name)?.set_progress_mode(name === 'opacity' ? EASE_IN_QUINT : EASE_IN_OUT_CUBIC);
-    }
-
     roof = index => this.all[index].roof;
     pressed = (x, y) => this.all.forEach(d => d.pressed(x, y));
-    bounce = app => this.all.forEach(d => d.bounce(app));
+    bounce = (app, hops) => this.all.forEach(d => d.bounce(app, hops));
     empty = () => this.all[0].empty();
 
     destroy() {

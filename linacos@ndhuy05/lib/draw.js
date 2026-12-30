@@ -5,8 +5,11 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {env} from './env.js';
+import {spring} from './motion.js';
 
 export const REGULAR = 440, MEDIUM = 520, SEMI = 600, BOLD = 700;
+// Whatever belongs to the bar opens this far below the top of the screen and from its sides.
+export const TOP = 38, SIDE = 8;
 export const WHITE = [255, 255, 255, 1], BLACK = [0, 0, 0, 1];
 export const EASE = Clutter.AnimationMode.EASE_OUT_EXPO;
 // By its file, as other sets of icons have a grid or a foot by this name.
@@ -83,6 +86,9 @@ export function press(parent, r, radius, name, act, hover = null) {
         b.connect(s, show);
     show();
     b.connect('clicked', () => act());
+    // Round ones swell under the finger. A row of a list does not.
+    if (r.w === r.h && r.w <= 60)
+        spring(b, 1.12);
     return put(b, r, parent);
 }
 

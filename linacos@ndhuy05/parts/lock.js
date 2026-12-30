@@ -283,6 +283,23 @@ class LoginScreen extends Screen {
     }
 }
 
+// The wallpaper comes to rest while the lock screen leaves.
+function calm() {
+    for (const {backgroundActor: a} of Main.layoutManager._bgManagers) {
+        // Another screen may lie beside this one.
+        const cut = a.connect('notify::scale-x', () => {
+            const [w, h] = a.get_size(), k = a.scale_x;
+            a.set_clip(w * (1 - 1 / k) / 2, h * (1 - 1 / k) / 2, w / k, h / k);
+        });
+        a.set_pivot_point(0.5, 0.5);
+        a.set_scale(1.12, 1.12);
+        a.ease({scale_x: 1, scale_y: 1, duration: 1600, mode: Clutter.AnimationMode.EASE_OUT_CUBIC, onStopped: () => {
+            a.disconnect(cut);
+            a.remove_clip();
+        }});
+    }
+}
+
 export class Lock {
     constructor() {
         this.screens = new Map();
@@ -312,6 +329,35 @@ export class Lock {
             was.call(this, b);
             self.screens.get(this)?.lay(...b.get_size());
         });
+        // It fades in and out, where GNOME pulls a curtain.
+        const group = this.group = Main.screenShield?._lockDialogGroup;
+        if (group) {
+            // As one picture, or the black below its wallpaper would shine through.
+            group.offscreen_redirect = Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY;
+            const ease = Clutter.Actor.prototype.ease.bind(group);
+            group.ease = ({translation_y: y, onComplete, ...rest}) => {
+                if (y === undefined)
+                    return ease({onComplete, ...rest});
+                const comes = y === 0;
+                if (comes) {
+                    // GNOME has hidden the desktop by now, so the wallpaper is there at once. The group only counts the time.
+                    group.set({translation_y: 0, opacity: 254});
+                    const root = this.screens.get(Main.screenShield._dialog)?.root;
+                    root?.set({opacity: 0});
+                    root?.ease({opacity: 255, duration: rest.duration && 350, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
+                } else if (rest.duration)
+                    calm();
+                return ease({
+                    opacity: comes ? 255 : 0, duration: rest.duration && 350, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
+                    onComplete() {
+                        group.set({translation_y: y, opacity: 255});
+                        onComplete?.();
+                    },
+                });
+            };
+            // Nobody may see through it, whatever stopped the fade.
+            Main.screenShield.connectObject('lock-screen-shown', () => (group.opacity = 255), this);
+        }
         // At the login screen GNOME is quicker than its extensions.
         if (Main.screenShield?._dialog)
             this.dress(Main.screenShield._dialog);
@@ -369,6 +415,9 @@ export class Lock {
         Main.sessionMode.disconnect(this.mode);
         [...this.screens.keys()].forEach(dialog => this.leave(dialog));
         this.ways.clear();
+        delete this.group?.ease;
+        this.group?.set_offscreen_redirect(0);
+        Main.screenShield?.disconnectObject(this);
         Main.panel.remove_style_class_name('linacos-bar');
         if (Main.sessionMode.isGreeter)
             Main.panel.statusArea.dateMenu?.container.show();

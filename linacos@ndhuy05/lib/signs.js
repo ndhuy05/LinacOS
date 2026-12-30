@@ -220,6 +220,7 @@ function gradient(cr, y0, y1, a, b) {
     g.addColorStopRGBA(1, ...b.slice(0, 3).map(v => v / 255), b[3]);
     cr.setSource(g);
 }
+const POINTER = 'M1.2 1.2 L1.2 15.6 L4.6 12.5 L7 18.3 L9.4 17.3 L7 11.6 L11.6 11.4 Z';
 const CAN = 'M19 24 L81 24 L74 85 Q73.5 90 68 90 L32 90 Q26.5 90 26 85 Z';
 // Icons of our own, for the things every Dock has, on a canvas of 100.
 const ICONS = {
@@ -258,6 +259,12 @@ const ICONS = {
         fill(cr, rect(15, 20, 70, 7), 3.5, edge);
     },
 };
+/** The pointer. */
+export const arrow = (parent, r) => canvas(parent, r, cr => {
+    cr.scale(r.w / 14, r.h / 20);
+    line(cr, POINTER, 2.2, WHITE);
+    area(cr, POINTER, [0, 0, 0, 1]);
+});
 export const ownIcon = (parent, name, r, full = false) => canvas(parent, r, cr => {
     cr.scale(r.w / 100, r.h / 100);
     ICONS[name](cr, full);

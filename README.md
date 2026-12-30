@@ -70,7 +70,8 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
       </picture>
       <p><b>Dock.</b> Icons grow under the pointer and hop while an app starts. Click the
       app in front to hide it, and again to bring it back. Rest on an open app to see its windows, live. Drag icons to reorder, or pull one out to
-      remove it. The Dock can hide by itself.</p>
+      remove it. The Dock can hide by itself.
+      Windows pour into their icon, and Downloads fans out its newest files.</p>
     </td>
   </tr>
   <tr>
@@ -187,6 +188,11 @@ It downloads the Firefox theme of MacTahoe, 6 MB, and adds it to your Firefox pr
 has a style of its own stays as it is. Close Firefox and open it again to see the theme. Your own changes
 belong in `chrome/customChrome.css` in the profile, which updates keep. A new version of Firefox can break parts
 of the theme. `./firefox.sh --remove` takes it away again.
+
+### VS Code
+
+VS Code draws its own window buttons. For the coloured ones, set `"window.titleBarStyle": "native"` in its
+settings and start it again. Its title then takes a row of its own.
 
 ## Keys
 

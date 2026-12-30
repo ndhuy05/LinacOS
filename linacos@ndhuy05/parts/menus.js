@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getDefault as systemActions} from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import {FILES, lookup, open, settings} from '../lib/apps.js';
-import {css, fill, icon, inks, measure, put, rect, REGULAR, text, WHITE} from '../lib/draw.js';
+import {css, fill, icon, inks, measure, put, rect, REGULAR, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
 import {Sheet} from '../lib/sheet.js';
@@ -22,9 +22,9 @@ const high = row => row.line ? LINE_ROW : ROW;
 
 /**
  * Opens a menu on the screen `on` at `x`, `y`, or with its foot at `y` and around `x` when it is `above` something.
- * `step(by)` goes to the menu beside it.
+ * It opens over `ms`, and `step(by)` goes to the menu beside it.
  */
-export function openMenu(rows, {on, x, y, above = false, step, over, outside, closed}) {
+export function openMenu(rows, {on, x, y, ms = 0, above = false, step, over, outside, closed}) {
     rows = rows.filter(Boolean).filter((row, i, all) => !row.line || all[i + 1] && !all[i + 1].line && all.slice(0, i).some(r => !r.line));
     const ink = inks('menu');
     const ticks = rows.some(row => row.check);
@@ -34,8 +34,9 @@ export function openMenu(rows, {on, x, y, above = false, step, over, outside, cl
     const h = rows.reduce((sum, row) => sum + high(row), 0) + 2 * EDGE;
     const area = Main.layoutManager.monitors[on];
     const [mx, my, mw, mh] = [area.x, area.y, area.width, area.height].map(v => v / env.unit);
-    x = Math.min(Math.max(above ? x - w / 2 : x, mx + 5), mx + mw - w - 5);
-    y = Math.min(Math.max(above ? y - h : y, my + 30), my + mh - h - 5);
+    const from = {x, y, k: above ? 0.85 : 0.92};
+    x = Math.min(Math.max(above ? x - w / 2 : x, mx + SIDE), mx + mw - w - SIDE);
+    y = Math.min(Math.max(above ? y - h : y, my + TOP), my + mh - h - SIDE);
 
     let pick = -1, done = false;
     const parts = [];
@@ -83,7 +84,7 @@ export function openMenu(rows, {on, x, y, above = false, step, over, outside, cl
         return rows.findIndex(row => py >= top && py < (top += high(row)));
     };
     const sheet = new Sheet({
-        name: 'menu', x, y, closed, outside, shade: 'menu', panes: [{make: 'menu', ...rect(0, 0, w, h), r: 12}],
+        name: 'menu', x, y, fade: 120, closed, outside, shade: 'menu', panes: [{make: 'menu', ...rect(0, 0, w, h), r: 12}],
         over(px, py, inside) {
             if (!inside && over?.(px, py))
                 return Clutter.EVENT_STOP;
@@ -137,7 +138,7 @@ export function openMenu(rows, {on, x, y, above = false, step, over, outside, cl
             p.inks.push([text(line, row.key, rect(w / 2, 0, w / 2 - 18, q.h), 12.5, REGULAR, ink.faint, 'right'), ink.faint]);
         parts.push(p);
     }
-    return sheet.open();
+    return sheet.open(ms, from);
 }
 
 const terminal = id => /terminal|ptyxis|console|kitty|alacritty|wezterm|xterm|tilix|ghostty/i.test(id);

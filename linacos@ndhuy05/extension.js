@@ -18,7 +18,10 @@ import {Lock} from './parts/lock.js';
 import {openMission, Swipe} from './parts/mission.js';
 import {Banners, openNotes} from './parts/notes.js';
 import {Popups} from './parts/popups.js';
+import {Shake} from './parts/shake.js';
+import {Shots} from './parts/shots.js';
 import {Switcher} from './parts/switcher.js';
+import {Windows} from './parts/windows.js';
 
 export default class LinacOS extends Extension {
     enable() {
@@ -67,6 +70,9 @@ export default class LinacOS extends Extension {
         this.banners = new Banners();
         this.switcher = new Switcher();
         this.swipe = new Swipe(this);
+        this.windows = new Windows();
+        this.shots = new Shots();
+        this.shake = new Shake();
     }
 
     #stop() {
@@ -74,7 +80,7 @@ export default class LinacOS extends Extension {
             return;
         this.running = false;
         closeSheet(0);
-        for (const part of ['swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'frost', 'gnome']) {
+        for (const part of ['shake', 'shots', 'windows', 'swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'frost', 'gnome']) {
             this.#end(() => this[part]?.destroy());
             this[part] = null;
         }

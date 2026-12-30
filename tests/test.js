@@ -2,10 +2,12 @@
 import System from 'system';
 import {evaluate} from '../linacos@ndhuy05/lib/calc.js';
 import {score, best} from '../linacos@ndhuy05/lib/search.js';
-import {arrange, columns, month, strip} from '../linacos@ndhuy05/lib/layout.js';
+import {arrange, columns, fan, month, strip} from '../linacos@ndhuy05/lib/layout.js';
+import {way} from '../linacos@ndhuy05/lib/genie.js';
 import {factor, place} from '../linacos@ndhuy05/lib/lens.js';
 import {look, corner} from '../linacos@ndhuy05/lib/look.js';
 import {tile} from '../linacos@ndhuy05/lib/tile.js';
+import {Turns} from '../linacos@ndhuy05/lib/turns.js';
 import {Spring} from '../linacos@ndhuy05/lib/spring.js';
 import {parse} from '../linacos@ndhuy05/lib/path.js';
 import {buses, level} from '../linacos@ndhuy05/lib/light.js';
@@ -52,6 +54,20 @@ same(arrange([[200, 100]], area, 13, 38)[0].w, 200, 'never enlarged');
 same(arrange([], area, 13, 38), [], 'no windows');
 same([month(2026, 12), month(2024, 2), month(2100, 2)[1], month(2027, 1)], [[2, 31], [4, 29], 28, [5, 31]], 'months');
 
+const [win, dot] = [{x: 40, y: 30, w: 800, h: 500}, {x: 700, y: 900, w: 42, h: 42}];
+same([way(0, win, dot), way(1, win, dot)], [[30, 530, 0, 0], [900, 942, 1, 1]], 'a window before and in its icon');
+for (const icon of [dot, {...dot, y: 200}, {...dot, y: 10}]) {
+    for (let t = 0; t <= 1; t += 0.05) {
+        const [top, foot, neck, gone] = way(t, win, icon);
+        same(top <= foot && neck >= gone, true, `not folded at ${t.toFixed(2)} on its way to ${icon.y}`);
+    }
+}
+const shaken = (wide, ms) => {
+    const turns = new Turns();
+    return Array.from({length: 60}, (_, i) => turns.add(Math.abs(i % 10 - 5) * wide / 5, i * ms / 5)).some(Boolean);
+};
+same([shaken(200, 80), shaken(20, 80), shaken(200, 400)], [true, false, false], 'only wide and quick turns are a shake');
+same(new Turns().add(500, 0), false, 'one place is none');
 near(factor(0, 144), 1.7, 1e-9, 'largest under the pointer');
 near(factor(144, 144), 1, 1e-9, 'ends at its reach');
 near(factor(900, 144), 1, 1e-9, 'and beyond');
@@ -87,6 +103,9 @@ const wall = strip([[1920, 1080], [360, 616], [100, 60]], 1000);
 same(wall.map(c => [c.x, c.w, c.pic.w, c.pic.h].map(Math.round)), [[0, 252, 232, 131], [252, 140, 77, 132], [392, 140, 100, 60]], 'small pictures: a wide, a high and a tiny window');
 const crowd = strip(Array(12).fill([1920, 1080]), 1000);
 same([Math.round(crowd[11].x + crowd[11].w), crowd.every(c => c.pic.w > 0 && c.pic.x >= c.x && c.pic.x + c.pic.w <= c.x + c.w)], [1000, true], 'many small pictures stay on the screen');
+const few = fan(3, 700, 52), much = fan(40, 300, 52);
+same([few[0], few[2].x > 2 * few[1].x, few[2].y], [{x: 0, y: 0}, true, -104], 'a fan bends more the higher it goes');
+same([much.length, fan(40, 9999, 52).length], [5, 10], 'a fan ends below the bar, and holds ten at most');
 const disc = tile(px(64, (x, y) => Math.hypot(x - .5, y - .5) < .5 ? red : none), 64, 100);
 same([at(disc, 100, .5, .5), at(disc, 100, .5, .12), at(disc, 100, .18, .18)], [red, red, none], 'a disc is as large as a tile, with nothing behind it');
 same(disc.every((v, i) => i % 4 === 3 || !disc[i - i % 4 + 3] || v === red[i % 4]), true, 'its soft edge has no other colour');

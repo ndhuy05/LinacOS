@@ -8,13 +8,16 @@ import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {appIcon} from '../lib/apps.js';
-import {BOLD, box, fill, hex, icon, inks, measure, MEDIUM, mix, press, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
+import {BOLD, box, fill, hex, icon, inks, measure, MEDIUM, mix, press, put, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {glassUnder} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {month} from '../lib/layout.js';
+import {fence, swing} from '../lib/motion.js';
+import {Mover} from '../lib/mover.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
+import {Spring} from '../lib/spring.js';
 
 const WIDE = 344, GAP = 16, WIDGET = 164, RED = hex(0xff383c);
 
@@ -72,24 +75,54 @@ export function openNotes(shell) {
     const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw, mh] = [m.x, m.y, m.width, m.height].map(v => v / u);
     const ink = inks('menu');
-    let soon = null;
+    let soon = null, cards = new Map();
     const sheet = new Sheet({
-        name: 'notes', x: mx + mw - WIDE - 16, y: my + 46, shade: 'note', quiet: true,
+        name: 'notes', x: mx + mw - WIDE - SIDE, y: my + TOP, fade: 230, shade: 'note', quiet: true,
         outside: (x, y) => shell.bar.outside(x, y),
         closed() {
             dark();
             soon?.();
+            mover.stop();
             watching.forEach((ids, o) => ids.forEach(id => o.disconnect(id)));
         },
     });
-    const draw = () => {
+    /** Puts a card at `r`. It moves there from where it was, and a new one comes in at the right. */
+    const lay = (key, r, radius, first) => {
+        const was = cards.get(key);
+        was?.view.destroy();
+        const card = {r, radius, gone: false, x: was?.x ?? new Spring(first ? r.x : WIDE + 40, 17, 0.85), y: was?.y ?? new Spring(r.y, 17, 0.85), view: box(sheet.body, r)};
+        card.x.to(r.x);
+        card.y.to(r.y);
+        cards.set(key, card);
+        return card.view;
+    };
+    const shape = () => {
+        cards.forEach(({view, x, y}) => view.set_position(x.x * env.unit, y.x * env.unit));
+        sheet.set([...cards.values()].map(({r, radius, x, y}) => ({make: 'note', ...rect(x.x, y.x, r.w, r.h), r: radius})), 'note');
+    };
+    const mover = new Mover(sheet.root, dt => {
+        let moving = false;
+        cards.forEach((c, key) => {
+            for (const s of [c.x, c.y])
+                moving = !s.still && s.step(dt) || moving;
+            if (c.gone && c.x.still) {
+                c.view.destroy();
+                cards.delete(key);
+            }
+        });
+        shape();
+        return moving;
+    });
+    let head = null;
+    const draw = first => {
         const {body} = sheet;
-        body.destroy_all_children();
-        const list = notes(), panes = [];
+        head?.destroy();
+        head = box(body, rect(0, 0, WIDE, 20));
+        const list = notes(), shown = new Set(['day', 'days']);
         let y = 0;
         if (list.length) {
-            text(body, 'Notification Center', rect(2, y, 240, 20), 16.3, BOLD, WHITE).style += 'text-shadow: 0 0.4px 3px rgba(0, 0, 0, 0.5);';
-            cross(body, WIDE - 10, y + 10, 'Clear All', () => notes().forEach(n => n.destroy()));
+            text(head, 'Notification Center', rect(2, y, 240, 20), 16.3, BOLD, WHITE).style += 'text-shadow: 0 0.4px 3px rgba(0, 0, 0, 0.5);';
+            cross(head, WIDE - 10, y + 10, 'Clear All', () => notes().forEach(n => n.destroy()));
             y += 28;
         }
         for (const note of list) {
@@ -97,11 +130,10 @@ export function openNotes(shell) {
             const lines = says ? Math.min(Math.round(measure(says, 12.5, REGULAR, WIDE - 57.5 - 16)[1] / 15), 2) : 0;
             const h = lines > 1 ? 74.5 : 58;
             // What does not fit comes up when others are gone.
-            if (my + 46 + y + h + GAP + WIDGET > my + mh - 16)
+            if (my + TOP + y + h + GAP + WIDGET > my + mh - 16)
                 break;
-            const card = rect(0, y, WIDE, h);
-            panes.push({make: 'note', ...card, r: 19.5});
-            const view = box(body, card);
+            shown.add(note);
+            const view = lay(note, rect(0, y, WIDE, h), 19.5, first);
             const b = press(view, rect(0, 0, WIDE, h), 19.5, note.title ?? '', () => {
                 sheet.close();
                 note.activate();
@@ -127,11 +159,17 @@ export function openNotes(shell) {
         }
         const now = GLib.DateTime.new_now_local();
         [day, days].forEach((f, i) => {
-            const tile = rect(i * (WIDGET + GAP), y, WIDGET, WIDGET);
-            panes.push({make: 'note', ...tile, r: 27.8});
-            f(box(body, tile), now, ink);
+            f(lay(i ? 'days' : 'day', rect(i * (WIDGET + GAP), y, WIDGET, WIDGET), 27.8, first), now, ink);
         });
-        sheet.set(panes, 'note');
+        cards.forEach((c, key) => {
+            if (shown.has(key))
+                return;
+            c.gone = true;
+            c.x.to(WIDE + 40);
+            c.view.ease({opacity: 0, duration: 260});
+        });
+        shape();
+        mover.go();
     };
     const again = () => {
         soon ??= later(30, () => {
@@ -143,10 +181,10 @@ export function openNotes(shell) {
     for (const s of Main.messageTray.getSources())
         watching.set(s, [s.connect('notification-added', again), s.connect('notification-removed', again), s.connect('destroy', () => watching.delete(s))]);
     const dark = shell.bar.light('notes');
-    draw();
+    draw(true);
     notes().forEach(n => (n.acknowledged = true));
     Main.messageTray._expireNotification();
-    return sheet.open(200, 8);
+    return sheet.open(380, {aside: WIDE + SIDE});
 }
 
 /** The picture of a note, cut to fill its place. An St.Icon would shrink a wide one to a stripe. */
@@ -168,6 +206,21 @@ export class Banners {
         tray.bannerAlignment = Clutter.ActorAlign.END;
         this.bin = tray._bannerBin;
         this.bin.add_style_class_name('linacos-banners');
+        // From the right, and back there. GNOME would drop it in from above.
+        const {bin} = this;
+        this.fence = fence(bin, () => bin.width);
+        bin.ease = ({y, ...rest}) => {
+            // GNOME's curve for this runs over, and what is over 255 starts again at 0.
+            if (y === undefined)
+                return Clutter.Actor.prototype.ease.call(bin, {...rest, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
+            const far = bin.width;
+            if (bin.y < 0)
+                bin.set({y: 0, translation_x: far});
+            bin.set_scale(1, 1);
+            Clutter.Actor.prototype.ease.call(bin, {...rest, translation_x: y < 0 ? far : 0, duration: rest.duration && (y < 0 ? 230 : 380), mode: Clutter.AnimationMode.EASE_IN_QUAD});
+            if (y >= 0)
+                swing(bin, 'translation-x');
+        };
         this.worn = new Map();
         const dress = banner => {
             if (!(banner instanceof NotificationMessage))
@@ -218,6 +271,12 @@ export class Banners {
     destroy() {
         this.bin.disconnect(this.id);
         this.bin.remove_style_class_name('linacos-banners');
+        delete this.bin.ease;
+        // GNOME waits for a banner that is still coming in.
+        if (this.bin.get_transition('translation-x')?.interval.peek_final_value() !== 0)
+            this.bin.translation_x = 0;
+        this.bin.disconnect(this.fence);
+        this.bin.remove_clip();
         this.worn.forEach((undress, banner) => {
             undress();
             banner._header.show();

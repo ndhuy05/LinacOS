@@ -7,13 +7,16 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {settings} from '../lib/apps.js';
-import {BOLD, box, EASE, fadeTo, fill, hex, icon, inks, press, rect, REGULAR, SEMI, text, WHITE} from '../lib/draw.js';
+import {BOLD, box, fadeTo, fill, hex, icon, inks, press, rect, REGULAR, SEMI, SIDE as GAP, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
+import {pop, swing} from '../lib/motion.js';
+import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign, waves} from '../lib/signs.js';
 import {brightness, tie, track} from '../lib/slider.js';
+import {Spring} from '../lib/spring.js';
 
 const WIDE = 300, SIDE = 14.5, EDGE = 5, IN = 7;
 const HIGH = {head: 31, note: 16.5, line: 12, label: 21, item: 31, slide: 30, link: 22};
@@ -88,17 +91,26 @@ function tidy(rows) {
 }
 const tall = rows => rows.reduce((sum, row) => sum + HIGH[row.kind], 2 * EDGE);
 
-/** Opens one on the screen `on`, with its right side at `right` where `x` leaves it no room. The rest is as for a menu. */
-export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, step, over, outside, closed}) {
+/** Sends the knob of a switch to its other side. It gets longer on the way. */
+function slip(knob, x, left) {
+    knob.set_pivot_point(left ? 1 : 0, 0.5);
+    knob.ease({x: x * env.unit, duration: 320});
+    swing(knob, 'x');
+    knob.scale_x = 1.35;
+    knob.ease({scale_x: 1, duration: 320});
+}
+
+/** Opens one on the screen `on`, with its right side at `right` where `x` leaves it no room, or out of the `tile` at `x`, `y`. The rest is as for a menu. */
+export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quiet, step, over, outside, closed}) {
     const area = Main.layoutManager.monitors[on];
     const [mx, my, mw, mh] = [area.x, area.y, area.width, area.height].map(v => v / env.unit);
-    const foot = my + mh - 5;
+    const foot = my + mh - GAP;
     let ink, open = false, seen = '', was = null, gone = false, unwait = null;
 
     const sheet = new Sheet({
-        quiet, name: 'panel', shade: 'menu', outside,
-        x: Math.max(x + WIDE + 5 > mx + mw ? Math.min(right, mx + mw - 5) - WIDE : x, mx + 5),
-        y: Math.max(Math.min(y, foot - tall(tidy(PANELS[which](false)))), my + 30),
+        quiet, name: 'panel', shade: 'menu', fade: 80, outside,
+        x: Math.max(x + WIDE + GAP > mx + mw ? Math.min(right, mx + mw - GAP) - WIDE : x, mx + GAP),
+        y: Math.max(Math.min(y, foot - tall(tidy(PANELS[which](false)))), my + TOP),
         over: (px, py, inside) => !inside && over?.(px, py) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE,
         key(symbol) {
             const {TAB_FORWARD, TAB_BACKWARD} = St.DirectionType;
@@ -113,6 +125,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
         closed() {
             gone = true;
             unwait?.();
+            mover.stop();
             signals.forEach(([o, id]) => o.disconnect(id));
             if (which === 'wifi')
                 quick.look(false);
@@ -120,6 +133,20 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
         },
     });
     sheet.root.add_style_class_name('linacos-panel');
+
+    // Where more or less is listed it gets longer or shorter, and out of a tile it grows from there.
+    const high = new Spring(0, 22, 0.9), grown = new Spring(tile ? 0 : 1, 19, 0.8);
+    const shape = () => {
+        const g = grown.x, u = env.unit, to = (a, b) => a + (b - a) * g;
+        const r = tile ? rect(to(x - sheet.x, 0), to(y - sheet.y, 0), to(tile.w, WIDE), to(tile.h, high.x)) : rect(0, 0, WIDE, high.x);
+        sheet.set([{make: 'menu', ...r, r: tile ? Math.max(to(tile.h / 2, 13), 0) : 13}], 'menu');
+        sheet.body.set_clip(r.x * u, r.y * u, Math.max(r.w, 0) * u, Math.max(r.h, 0) * u);
+    };
+    const mover = new Mover(sheet.root, dt => {
+        const moving = [high, grown].map(s => !s.still && s.step(dt)).some(Boolean);
+        shape();
+        return moving;
+    });
 
     const button = (r, row, hover) => {
         const said = [row.name, row.lock && 'secure', typeof row.what === 'number' && `signal ${row.what} of 3`, row.fold !== undefined && (row.fold ? 'expanded' : 'collapsed')];
@@ -155,7 +182,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
             fill(sheet.body, r, 10, row.on ? ink.accent : ink.faint);
             const knob = fill(sheet.body, rect(at(was ?? row.on), r.y + 2, 22, 16), 8, WHITE);
             if (was !== null && was !== row.on)
-                knob.ease({x: at(row.on) * env.unit, duration: 180, mode: EASE});
+                slip(knob, at(row.on), Boolean(was));
             was = row.on;
         },
         note: (row, top) => text(sheet.body, row.name, rect(SIDE, top, WIDE - 2 * SIDE, HIGH.note), 12.5, REGULAR, ink.dim),
@@ -209,7 +236,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
                 rows.splice(i, 1);
         }
         rows = tidy(rows);
-        const now = `${env.dark}${JSON.stringify(rows)}`;
+        const now = `${env.dark}${JSON.stringify(rows)}`, first = !seen;
         if (now === seen)
             return;
         seen = now;
@@ -223,7 +250,11 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
             DRAW[row.kind](row, top);
             top += HIGH[row.kind];
         }
-        sheet.set([{make: 'menu', ...rect(0, 0, WIDE, top + EDGE), r: 13}], 'menu');
+        high.to(top + EDGE);
+        if (first)
+            high.jump(high.end);
+        shape();
+        mover.go();
         if (at)
             parts().filter(c => id(c) === name)[nth]?.grab_key_focus();
     }
@@ -240,5 +271,15 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, quiet, ste
         quick.look(true);
     draw();
     wait();
-    return sheet.open(ms);
+    if (tile) {
+        grown.to(1);
+        sheet.body.opacity = 0;
+        sheet.body.ease({opacity: 255, duration: ms, delay: 60});
+        sheet.open(60);
+        mover.go();
+        return sheet;
+    }
+    sheet.open(ms, {x: Math.min(right, x + 18), y, k: 0.6, shows: 100});
+    pop(sheet.root);
+    return sheet;
 }

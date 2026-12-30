@@ -13,6 +13,7 @@ import {box, css, fill, hex, icon, inks, MEDIUM, mix, press, put, rect, REGULAR,
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
 import {columns} from '../lib/layout.js';
+import {moves} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {flipDark, quick} from '../lib/quick.js';
 import {best} from '../lib/search.js';
@@ -122,13 +123,17 @@ export function openFinder(shell, apps) {
     let items = [], pick = 0, wait = null;
     const high = new Spring(0, 17, 1), roll = new Spring(0, 28, 1);
     const sheet = new Sheet({
-        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: 300, shade: 'note',
+        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: apps ? 90 : 80, shade: 'note',
         outside: (x, y) => shell.bar.outside(x, y),
         key: symbol => keys(symbol),
         scroll(e) {
             const by = {[Clutter.ScrollDirection.UP]: -90, [Clutter.ScrollDirection.DOWN]: 90}[e.get_scroll_direction()]
                 ?? (e.get_scroll_direction() === Clutter.ScrollDirection.SMOOTH ? e.get_scroll_delta()[1] * 90 : 0);
-            reach(roll.end + by);
+            const to = roll.end + by;
+            reach(to);
+            // Past its end the list gives a little, and comes back.
+            if (to !== roll.end && moves())
+                roll.v = Math.min(Math.max(roll.v + (to - roll.end) * 14, -2600), 2600);
         },
         closed() {
             wait?.();
@@ -290,7 +295,8 @@ export function openFinder(shell, apps) {
         return moving;
     });
     const dark = apps ? null : shell.bar.light('search');
-    sheet.open();
+    // The list of programs comes in too large.
+    sheet.open(apps ? 300 : 170, {x: mx + mw / 2, y: my + y0 + field / 2, k: apps ? 1.1 : 0.88, shows: 100});
     entry.grab_key_focus();
     ask();
     mover.go();

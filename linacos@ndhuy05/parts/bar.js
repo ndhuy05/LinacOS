@@ -9,9 +9,10 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {BLACK, BOLD, fill, hex, icon, LOGO, measure, MEDIUM, put, rect, text, WHITE} from '../lib/draw.js';
+import {BLACK, BOLD, EASE, fill, hex, icon, LOGO, measure, MEDIUM, put, rect, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
+import {moves} from '../lib/motion.js';
 import {quick} from '../lib/quick.js';
 import {settle} from '../lib/screens.js';
 import {closeSheet, openSheet} from '../lib/sheet.js';
@@ -55,6 +56,13 @@ export class Bar {
         this.unwatch = env.watch(() => this.spread());
         this.spread();
         this.join();
+        // It comes down after the lock screen. After the login GNOME sees to that.
+        const {_startingUp: early} = Main.layoutManager;
+        // What lies in the bars moves, as windows leave room for where the bars themselves are.
+        for (const a of early || this.tucks.length ? [] : [panel, ...this.strips.slice(1).flatMap(s => [s.left, s.right])]) {
+            a.translation_y = -HIGH * env.unit;
+            a.ease({translation_y: 0, duration: 500, mode: EASE});
+        }
     }
 
     strip(on, root) {
@@ -227,6 +235,15 @@ export class Bar {
     }
 
     drawRight() {
+        // The waves run up while it looks for its network.
+        const joins = /acquiring/.test(quick.wifi?.icon_name ?? '');
+        this.wave = joins ? ((this.wave ?? 0) + 1) % 4 : undefined;
+        if (joins && moves()) {
+            this.beat ??= later(350, () => {
+                this.beat = null;
+                this.drawRight();
+            });
+        }
         this.strips.forEach(s => this.fillRight(s));
     }
 
@@ -252,7 +269,7 @@ export class Bar {
             if (wired?.checked && !(wifi?.checked && SIGNAL[signal]))
                 sign(spot, 'wired', 18.25, 15, c);
             else
-                waves(spot, 18.25, 15, wifi?.checked ? SIGNAL[signal] ?? 0 : 0, c);
+                waves(spot, 18.25, 15, this.wave ?? (wifi?.checked ? SIGNAL[signal] ?? 0 : 0), c);
         }
         sign(add(32, 'search', 'Search', 'search'), 'search', 16, 15, c);
         sign(add(38.6, 'control', 'Control Center', 'control'), 'switches', 19.3, 15, c);
@@ -290,16 +307,19 @@ export class Bar {
         const item = this.items.find(i => i.which === which && i.on === on);
         this.lit?.back.hide();
         this.lit = item ?? null;
-        item?.back.show();
+        item?.back.remove_all_transitions();
+        item?.back.set({opacity: 255, visible: true});
         return () => {
             if (this.lit?.which === which) {
-                this.lit.back.hide();
+                const {back} = this.lit;
+                back.ease({opacity: 0, duration: 200, onComplete: () => back.hide()});
                 this.lit = null;
             }
         };
     }
 
-    open(item) {
+    /** Opens what belongs to a title. The next one beside it is there at once, as on a Mac. */
+    open(item, ms = isPanel(item.which) ? 320 : 110) {
         if (item.kind !== 'menu') {
             this.shell[item.kind]();
             return;
@@ -308,19 +328,19 @@ export class Bar {
             const menus = this.items.filter(i => i.kind === 'menu' && i.on === item.on).sort((a, b) => a.actor.get_transformed_position()[0] - b.actor.get_transformed_position()[0]);
             const next = menus[(menus.findIndex(i => i.which === item.which) + by + menus.length) % menus.length];
             closeSheet(0);
-            this.open(next);
+            this.open(next, 0);
             return true;
         };
         const [x] = item.actor.get_transformed_position();
         const dark = this.light(item.which, item.on);
         const how = {
-            on: item.on, x: x / env.unit - 5, right: (x + item.actor.width) / env.unit, y: Main.layoutManager.monitors[item.on].y / env.unit + 31, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
+            on: item.on, ms, x: x / env.unit, right: (x + item.actor.width) / env.unit, y: Main.layoutManager.monitors[item.on].y / env.unit + TOP, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
             over: (px, py) => {
                 const other = this.at(px, py);
                 if (!other || other.kind !== 'menu' || other.which === item.which && other.on === item.on)
                     return false;
                 closeSheet(0);
-                this.open(other);
+                this.open(other, 0);
                 return true;
             },
         };
@@ -343,6 +363,7 @@ export class Bar {
         this.unwait?.();
         this.unlook?.();
         this.soon?.();
+        this.beat?.();
         this.signals.forEach(([o, id]) => o.disconnect(id));
         this.restore?.();
         this.tucks.forEach(t => t.destroy());
