@@ -37,7 +37,7 @@ export class Shots {
         const [, pw, ph] = note.gicon.get_preferred_size(), k = Math.min(WIDE / pw, HIGH / ph);
         const [w, h] = [Math.max(pw * k, 24), Math.max(ph * k, 24)];
         const root = this.root = put(new St.Widget({name: 'linacos-shot', style_class: 'linacos linacos-shot'}), rect((m.x + m.width) / u - w - AIR, (m.y + m.height) / u - h - AIR, w, h));
-        put(new Clutter.Actor({content: note.gicon, min_filter: Clutter.ScalingFilter.TRILINEAR}), rect(3, 3, w - 6, h - 6), root);
+        put(new Clutter.Actor({content: note.gicon, minification_filter: Clutter.ScalingFilter.TRILINEAR}), rect(3, 3, w - 6, h - 6), root);
         press(root, rect(0, 0, w, h), 0, 'Screenshot', () => {
             this.hide(0);
             note.activate();
