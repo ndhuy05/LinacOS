@@ -55,6 +55,8 @@ for time in first second; do
             check "keeps $page.css off websites, $time time" '[ "$(cat "$profile/chrome/MacTahoe/pages/$page.css")" = "$(printf "@-moz-document url-prefix(\"about:\"), url-prefix(\"chrome:\"), url-prefix(\"resource:\") {\nc\n}")" ]'
         done
         check "lets tabs grow and shrink, $time time" '[ "$(head -1 "$profile/chrome/MacTahoe/parts/tabsbar.css")" = d ] && [ "$(grep -c "tab-width-transition: flex-grow" "$profile/chrome/MacTahoe/parts/tabsbar.css")" = 1 ]'
+        check "lets buttons swell, $time time" '[ "$(grep -c "titlebar-button:active" "$profile/chrome/MacTahoe/parts/tabsbar.css")" = 1 ]'
+        check "keeps buttons that open panels in place, $time time" '! grep -A2 "toolbarbutton-1.*:active" "$profile/chrome/MacTahoe/parts/tabsbar.css" | grep -q scale'
         check "sets each setting once, $time time" '[ "$(grep -c "^user_pref.*true); // LinacOS$" "$profile/user.js")" = 2 ]'
     done
     check "keeps other settings, $time time" 'grep -qx "user_pref(\"mine\", 1);" "$new/user.js"'
