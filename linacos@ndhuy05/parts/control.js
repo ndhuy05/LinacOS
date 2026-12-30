@@ -8,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {settings} from '../lib/apps.js';
-import {box, EASE, fill, icon, inks, measure, MEDIUM, press, put, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
+import {box, EASE, fill, icon, inks, LEAVE, measure, MEDIUM, press, put, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
@@ -87,24 +87,39 @@ export function openControl(shell) {
         });
     };
 
+    // What is switched lights up or goes out, and goes on with it where its tile is drawn again meanwhile.
+    const lamps = {};
+    const lamp = (name, on, disc, [off, lit]) => {
+        const l = lamps[name] ??= {spring: new Spring(on ? 1 : 0, 17, 0.7)};
+        l.spring.to(on ? 1 : 0);
+        disc.set_pivot_point(0.5, 0.5);
+        l.show = () => {
+            const {x} = l.spring, share = Math.min(Math.max(x, 0), 1);
+            disc.set({opacity: 255 * share, scale_x: 0.5 + 0.5 * x, scale_y: 0.5 + 0.5 * x});
+            off.opacity = 255 * (1 - share);
+            lit.opacity = 255 * share;
+        };
+        l.show();
+    };
+
     // With the name of what it is and whether it is on. Its sign switches it, the rest shows more.
     const pill = (r, what, name, toggle, which) => tile => {
         const live = Boolean(toggle?.visible && toggle.reactive), on = live && toggle.checked;
         const state = on ? toggle.subtitle || 'On' : live ? 'Off' : 'Not available';
         button(tile, rect(0, 0, r.w, r.h), 32, `${name}, ${state}`, more(r, which));
-        fill(tile, rect(14, 14, 36, 36), 18, on ? WHITE : [255, 255, 255, 0.24]);
+        const [, disc] = [[255, 255, 255, 0.24], WHITE].map(c => fill(tile, rect(14, 14, 36, 36), 18, c));
         const b = button(tile, rect(14, 14, 36, 36), 18, name, () => live && flip(toggle));
         b.checked = on;
-        sign(b, what, 18, 18, on ? ink.accent : WHITE);
+        const face = box(b, rect(0, 0, 36, 36));
+        lamp(name, on, disc, [WHITE, ink.accent].map(c => sign(face, what, 18, 18, c)));
         const wide = r.w - 64, lines = measure(state, 11, MEDIUM)[0] > wide ? 2 : 1;
         text(tile, name, rect(56, r.h / 2 - 9.5 - 7 * lines, wide, 16.5), 12.5, SEMI, WHITE);
         text(tile, state, rect(56, r.h / 2 + 7 - 7 * lines, wide, lines > 1 ? 28 : 16.5), 11, MEDIUM, WHITE, 'left', lines > 1);
     };
     const round = (r, what, name, act, on = false) => tile => {
-        if (on)
-            fill(tile, rect(0, 0, r.w, r.h), 32, WHITE);
+        const disc = fill(tile, rect(0, 0, r.w, r.h), 32, WHITE);
         button(tile, rect(0, 0, r.w, r.h), 32, name, act).checked = on;
-        sign(tile, what, r.w / 2, r.h / 2, on ? ink.accent : WHITE, ink.faint);
+        lamp(name, on, disc, [WHITE, ink.accent].map(c => sign(tile, what, r.w / 2, r.h / 2, c, ink.faint)));
     };
     const missing = tile => text(tile, 'Not available for this device', rect(17, LINE_AT - 9, 250, 18), 11, REGULAR, ink.dim);
     const line = (r, name, fillIn, which) => tile => {
@@ -183,8 +198,8 @@ export function openControl(shell) {
         windows: cell(2, 2, 1, 1), cast: cell(3, 2, 1, 1), half: cell(0, 3, 1, 1), shot: cell(1, 3, 1, 1),
         display: cell(0, 4, 4, 1), sound: cell(0, 5, 4, 1), glass: cell(0, 6, 4, 1),
     };
-    const go = act => () => {
-        sheet.close(0);
+    const go = (act, ms) => () => {
+        sheet.close(ms);
         act();
     };
     const tiles = () => [
@@ -192,10 +207,10 @@ export function openControl(shell) {
         capsule(at.blue, r => pill(r, 'bluetooth', 'Bluetooth', quick.bluetooth, 'bluetooth')),
         capsule(at.night, r => pill(r, 'sun', 'Night Light', quick.night, 'display')),
         capsule(at.focus, r => pill(r, 'moon', 'Focus', quick.focus, 'focus')),
-        capsule(at.windows, r => round(r, 'windows', 'Mission Control', go(() => shell.mission()))),
+        capsule(at.windows, r => round(r, 'windows', 'Mission Control', go(() => shell.mission(), 0))),
         capsule(at.cast, r => round(r, 'cast', 'Displays', go(() => settings('display')))),
         capsule(at.half, r => round(r, 'half', 'Dark Mode', flipDark, quick.dark?.checked)),
-        capsule(at.shot, r => round(r, 'camera', 'Screenshot', go(() => Main.screenshotUI.open()))),
+        capsule(at.shot, r => round(r, 'camera', 'Screenshot', go(() => Main.screenshotUI.open(), 0))),
         {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
         {r: at.display, radius: 25, draw: line(at.display, 'Display', light, 'display')},
         {r: at.sound, radius: 25, draw: line(at.sound, 'Sound', sound, 'sound')},
@@ -215,7 +230,7 @@ export function openControl(shell) {
         return {make: 'tile', ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
     });
     const sheet = new Sheet({
-        name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, fade: 200, shade: 'tile', quiet: true, panes: panes(),
+        name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, fade: 280, shade: 'tile', quiet: true, panes: panes(),
         outside: (x, y) => shell.bar.outside(x, y),
         closed() {
             dark();
@@ -233,7 +248,9 @@ export function openControl(shell) {
         const moving = [
             ...swell.map(s => !s.still && s.step(dt)),
             ...bloom.map((s, i) => !s.still && (age < lag(places[i]) || s.step(dt))),
+            ...Object.values(lamps).map(({spring: s}) => !s.still && s.step(dt)),
         ].some(Boolean);
+        Object.values(lamps).forEach(l => l.show());
         sheet.set(panes(), 'tile');
         views.forEach((v, i) => {
             const k = push(i);
@@ -343,7 +360,7 @@ export class Level {
     hide(ms) {
         this.unhide?.();
         const {root} = this;
-        root?.ease({opacity: 0, scale_x: 0.88, scale_y: 0.88, duration: ms, mode: EASE, onComplete: () => {
+        root?.ease({opacity: 0, scale_x: 0.88, scale_y: 0.88, duration: ms, mode: LEAVE, onComplete: () => {
             root.destroy();
             if (this.root === root)
                 this.root = null;

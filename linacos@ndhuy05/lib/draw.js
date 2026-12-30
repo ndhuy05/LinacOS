@@ -12,6 +12,8 @@ export const REGULAR = 440, MEDIUM = 520, SEMI = 600, BOLD = 700;
 export const TOP = 38, SIDE = 8;
 export const WHITE = [255, 255, 255, 1], BLACK = [0, 0, 0, 1];
 export const EASE = Clutter.AnimationMode.EASE_OUT_EXPO;
+// For what goes away: with `EASE` most of it is gone after two pictures, and nobody sees it go.
+export const LEAVE = Clutter.AnimationMode.EASE_OUT_QUAD;
 // By its file, as other sets of icons have a grid or a foot by this name.
 export const LOGO = Gio.FileIcon.new(Gio.File.new_for_path('/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg'));
 

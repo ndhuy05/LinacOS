@@ -3,7 +3,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {EASE, inks, press, put, rect, REGULAR, text} from '../lib/draw.js';
+import {EASE, inks, LEAVE, press, put, rect, REGULAR, text} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
@@ -112,7 +112,7 @@ export class Peek {
         if (!this.item)
             return;
         this.item = null;
-        this.root.ease({opacity: 0, duration: 110, mode: EASE, onComplete: () => {
+        this.root.ease({opacity: 0, duration: 110, mode: LEAVE, onComplete: () => {
             this.root.hide();
             this.body.destroy_all_children();
         }});

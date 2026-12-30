@@ -108,7 +108,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
     let ink, open = false, seen = '', was = null, gone = false, unwait = null;
 
     const sheet = new Sheet({
-        quiet, name: 'panel', shade: 'menu', fade: 80, outside,
+        quiet, name: 'panel', shade: 'menu', fade: 120, outside,
         x: Math.max(x + WIDE + GAP > mx + mw ? Math.min(right, mx + mw - GAP) - WIDE : x, mx + GAP),
         y: Math.max(Math.min(y, foot - tall(tidy(PANELS[which](false)))), my + TOP),
         over: (px, py, inside) => !inside && over?.(px, py) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE,

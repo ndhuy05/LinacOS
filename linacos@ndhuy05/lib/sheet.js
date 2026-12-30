@@ -6,7 +6,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {EASE, put, rect} from './draw.js';
+import {EASE, LEAVE, put, rect} from './draw.js';
 import {env} from './env.js';
 import {Glass} from './glass.js';
 import {fence, swing} from './motion.js';
@@ -128,8 +128,8 @@ export class Sheet {
         this.closed?.();
         const {root} = this, k = (1 + this.k) / 2;
         if (ms) {
-            root.ease({scale_x: k, scale_y: k, translation_x: this.aside, duration: ms, mode: EASE});
-            root.ease({opacity: 0, duration: ms, mode: EASE, onComplete: () => root.destroy()});
+            root.ease({scale_x: k, scale_y: k, translation_x: this.aside, duration: ms, mode: LEAVE});
+            root.ease({opacity: 0, duration: ms, mode: LEAVE, onComplete: () => root.destroy()});
         } else {
             root.destroy();
         }
