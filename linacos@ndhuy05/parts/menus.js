@@ -34,7 +34,7 @@ export function openMenu(rows, {on, x, y, ms = 0, above = false, step, over, out
     const h = rows.reduce((sum, row) => sum + high(row), 0) + 2 * EDGE;
     const area = Main.layoutManager.monitors[on];
     const [mx, my, mw, mh] = [area.x, area.y, area.width, area.height].map(v => v / env.unit);
-    const from = {x, y, k: above ? 0.85 : 0.92};
+    const from = {x, y, k: 0.92};
     x = Math.min(Math.max(above ? x - w / 2 : x, mx + SIDE), mx + mw - w - SIDE);
     y = Math.min(Math.max(above ? y - h : y, my + TOP), my + mh - h - SIDE);
 

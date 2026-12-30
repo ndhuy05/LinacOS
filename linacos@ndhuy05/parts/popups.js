@@ -7,11 +7,11 @@ import {Dialog} from 'resource:///org/gnome/shell/ui/dialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ModalDialog, State} from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
-import {EASE, SIDE} from '../lib/draw.js';
+import {EASE, LEAVE, SIDE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {glassUnder} from '../lib/glass.js';
-import {spring, swing} from '../lib/motion.js';
-import {closeSheet, pressedAt} from '../lib/sheet.js';
+import {spring} from '../lib/motion.js';
+import {closeSheet} from '../lib/sheet.js';
 
 const MOVES = ['visible', 'opacity', 'pivot-point', 'scale-x', 'scale-y', 'translation-x', 'translation-y'];
 
@@ -35,16 +35,13 @@ export class Popups {
             if (!opens || was === State.OPENED || was === State.OPENING)
                 return opens;
             layout.set_pivot_point(0.5, 0.5);
-            // It grows out of what was pressed for it.
-            const at = pressedAt(), m = Main.layoutManager.currentMonitor, k = at ? 0.12 : 0.88;
-            layout.set({scale_x: k, scale_y: k, translation_x: at ? at[0] - m.x - m.width / 2 : 0, translation_y: at ? at[1] - m.y - m.height / 2 : 0});
-            layout.ease({scale_x: 1, scale_y: 1, translation_x: 0, translation_y: 0, duration: 450});
-            swing(layout, 'scale-x', 'scale-y');
+            layout.set_scale(0.92, 0.92);
+            layout.ease({scale_x: 1, scale_y: 1, duration: 260, mode: EASE});
             return opens;
         });
         this.ways.overrideMethod(ModalDialog.prototype, 'close', close => function (...args) {
             // Some are used again, maybe without LinacOS.
-            this.dialogLayout.ease({scale_x: 0.94, scale_y: 0.94, duration: 100, mode: EASE, onComplete: () => this.dialogLayout.set_scale(1, 1)});
+            this.dialogLayout.ease({scale_x: 0.96, scale_y: 0.96, duration: 100, mode: LEAVE, onComplete: () => this.dialogLayout.set_scale(1, 1)});
             close.apply(this, args);
         });
         this.ways.overrideMethod(Dialog.prototype, 'addButton', add => function (...args) {

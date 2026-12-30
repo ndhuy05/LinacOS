@@ -8,12 +8,12 @@ import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {appIcon} from '../lib/apps.js';
-import {BOLD, box, fill, hex, icon, inks, measure, MEDIUM, mix, press, put, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
+import {BOLD, box, EASE, fill, hex, icon, inks, measure, MEDIUM, mix, press, rect, REGULAR, SEMI, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {glassUnder} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {month} from '../lib/layout.js';
-import {fence, swing} from '../lib/motion.js';
+import {fence} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
@@ -90,7 +90,7 @@ export function openNotes(shell) {
     const lay = (key, r, radius, first) => {
         const was = cards.get(key);
         was?.view.destroy();
-        const card = {r, radius, gone: false, x: was?.x ?? new Spring(first ? r.x : WIDE + 40, 17, 0.85), y: was?.y ?? new Spring(r.y, 17, 0.85), view: box(sheet.body, r)};
+        const card = {r, radius, gone: false, x: was?.x ?? new Spring(first ? r.x : WIDE + 40, 17, 1), y: was?.y ?? new Spring(r.y, 17, 1), view: box(sheet.body, r)};
         card.x.to(r.x);
         card.y.to(r.y);
         cards.set(key, card);
@@ -184,7 +184,7 @@ export function openNotes(shell) {
     draw(true);
     notes().forEach(n => (n.acknowledged = true));
     Main.messageTray._expireNotification();
-    return sheet.open(380, {aside: WIDE + SIDE});
+    return sheet.open(420, {aside: WIDE + SIDE});
 }
 
 /** The picture of a note, cut to fill its place. An St.Icon would shrink a wide one to a stripe. */
@@ -217,9 +217,7 @@ export class Banners {
             if (bin.y < 0)
                 bin.set({y: 0, translation_x: far});
             bin.set_scale(1, 1);
-            Clutter.Actor.prototype.ease.call(bin, {...rest, translation_x: y < 0 ? far : 0, duration: rest.duration && (y < 0 ? 230 : 380), mode: Clutter.AnimationMode.EASE_IN_QUAD});
-            if (y >= 0)
-                swing(bin, 'translation-x');
+            Clutter.Actor.prototype.ease.call(bin, {...rest, translation_x: y < 0 ? far : 0, duration: rest.duration && (y < 0 ? 230 : 420), mode: y < 0 ? Clutter.AnimationMode.EASE_IN_QUAD : EASE});
         };
         this.worn = new Map();
         const dress = banner => {

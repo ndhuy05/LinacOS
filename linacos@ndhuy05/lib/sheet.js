@@ -1,7 +1,6 @@
 // Everything that pops up: panes of glass with writing on them, which take the keyboard and close when
 // something else is pressed. There is only one at a time.
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -9,15 +8,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {EASE, LEAVE, put, rect} from './draw.js';
 import {env} from './env.js';
 import {Glass} from './glass.js';
-import {fence, swing} from './motion.js';
+import {fence} from './motion.js';
 
 let current = null;
 export const openSheet = () => current;
 export const closeSheet = ms => current?.close(ms);
-
-// Where the last press on one was, for what opens because of it.
-let spot = null;
-export const pressedAt = () => spot && GLib.get_monotonic_time() - spot.when < 2e6 ? spot.at : null;
 
 export class Sheet {
     /**
@@ -25,7 +20,7 @@ export class Sheet {
      * of presses beside the panes (`low` puts it below the bar and the Dock), `over(x, y)` of the pointer there, `key(symbol, event)` of keys.
      * `quiet` is for panels in the place of the banners, which wait meanwhile.
      */
-    constructor({name, x, y, panes = [], shade = null, fade = 225, outside, over, key, closed, scroll, low = false, quiet = false}) {
+    constructor({name, x, y, panes = [], shade = null, fade = 170, outside, over, key, closed, scroll, low = false, quiet = false}) {
         [x, y] = [x, y].map(v => Math.round(v * env.unit) / env.unit);
         Object.assign(this, {name, x, y, fade, closed, low, quiet});
         this.root = new St.Widget({name: `linacos-${name}`, style_class: 'linacos', reactive: true, can_focus: true, accessible_name: name});
@@ -49,11 +44,6 @@ export class Sheet {
                 this.close();
             return Clutter.EVENT_STOP;
         };
-        this.root.connect('captured-event', (_, e) => {
-            if ([Clutter.EventType.BUTTON_RELEASE, Clutter.EventType.TOUCH_END].includes(e.type()))
-                spot = {at: e.get_coords(), when: GLib.get_monotonic_time()};
-            return Clutter.EVENT_PROPAGATE;
-        });
         this.root.connect('button-press-event', (_, e) => down(e));
         this.root.connect('touch-event', (_, e) => e.type() === Clutter.EventType.TOUCH_BEGIN ? down(e) : Clutter.EVENT_PROPAGATE);
         if (over)
@@ -104,8 +94,7 @@ export class Sheet {
         if (ms) {
             this.root.set({opacity: 0, scale_x: k, scale_y: k, translation_x: this.aside});
             this.root.ease({opacity: 255, duration: shows, mode: EASE});
-            this.root.ease({scale_x: 1, scale_y: 1, translation_x: 0, duration: ms});
-            swing(this.root, 'scale-x', 'scale-y', 'translation-x');
+            this.root.ease({scale_x: 1, scale_y: 1, translation_x: 0, duration: ms, mode: EASE});
         }
         return this;
     }

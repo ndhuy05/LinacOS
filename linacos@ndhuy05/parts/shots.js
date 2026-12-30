@@ -4,10 +4,10 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {press, put, rect} from '../lib/draw.js';
+import {EASE, press, put, rect} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
-import {fence, swing} from '../lib/motion.js';
+import {fence} from '../lib/motion.js';
 
 const WIDE = 176, HIGH = 132, AIR = 16, STAYS_MS = 5000;
 
@@ -47,8 +47,7 @@ export class Shots {
         this.far = (w + AIR) * u;
         fence(root, () => this.far);
         root.translation_x = this.far;
-        root.ease({translation_x: 0, duration: 450});
-        swing(root, 'translation-x');
+        root.ease({translation_x: 0, duration: 420, mode: EASE});
         this.unwait = later(STAYS_MS, () => this.hide(300));
     }
 

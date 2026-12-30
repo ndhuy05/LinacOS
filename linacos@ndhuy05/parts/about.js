@@ -23,7 +23,7 @@ export function openAbout(shell) {
     const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const ink = inks('dialog');
     const sheet = new Sheet({
-        name: 'about', x: (m.x + (m.width - WIDE * u) / 2) / u, y: (m.y + (m.height - HIGH * u) / 2.6) / u, fade: 120, shade: 'dialog',
+        name: 'about', x: (m.x + (m.width - WIDE * u) / 2) / u, y: (m.y + (m.height - HIGH * u) / 2.6) / u, shade: 'dialog',
         panes: [{make: 'dialog', ...rect(0, 0, WIDE, HIGH), r: 26}],
         outside: (x, y) => shell.bar.outside(x, y),
     });
@@ -53,5 +53,5 @@ export function openAbout(shell) {
         settings('system');
     }, [255, 255, 255, 0.1]);
     text(body, 'More Info…', rect((WIDE - 110) / 2, HIGH - 50, 110, 28), 13, MEDIUM, ink.text, 'center');
-    return sheet.open(110, {x: (m.x + m.width / 2) / u, y: (m.y + m.height / 2.3) / u, k: 0.95});
+    return sheet.open(260, {x: (m.x + m.width / 2) / u, y: (m.y + m.height / 2.3) / u, k: 0.92});
 }

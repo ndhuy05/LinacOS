@@ -9,7 +9,7 @@ import {getAppFavorites} from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {appIcon, FILES, lookup, open, placeIcon, system} from '../lib/apps.js';
-import {css, inks, measure, put, rect, REGULAR, text, TOP} from '../lib/draw.js';
+import {css, inks, LEAVE, measure, put, rect, REGULAR, text, TOP} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
@@ -39,12 +39,13 @@ class Dock {
         this.swell = new Spring(0, 26, 1);
         this.slide = new Spring(0, 19, 1);
         // How large the name of a held icon is.
-        this.pop = new Spring(1, 22, 0.5);
+        this.pop = new Spring(1, 22, 0.7);
         this.root = new St.Widget({name: 'linacos-dock', style_class: 'linacos'});
         this.glass = new Glass();
         this.hit = new St.Widget({reactive: true, accessible_name: 'Dock', name: 'linacos-dock-hit'});
         this.tip = new Glass([], 'label');
         this.name = new St.Widget();
+        this.tip.opacity = this.name.opacity = 0;
         this.strut = new St.Widget({name: 'linacos-dock-room'});
         this.edge = new St.Widget({name: 'linacos-dock-edge', reactive: true});
         this.icons = new St.Widget();
@@ -561,7 +562,7 @@ class Dock {
             ];
         }
         this.over = null;
-        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, ms: 110, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
+        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, ms: 150, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
         this.drawName();
     }
 
@@ -599,10 +600,12 @@ class Dock {
     drawName() {
         const item = this.drag || this.held && !this.held.named || this.peek.item ? null : this.over;
         if (item !== this.named) {
+            // The first one fades in and the last one out. On the way along the Dock they change at once.
+            if (!item || !this.named)
+                [this.tip, this.name].forEach(a => a.ease_property('opacity', item ? 255 : 0, {duration: 120, mode: LEAVE, onComplete: () => item || this.tip.set([])}));
             this.named = item;
-            this.name.destroy_all_children();
-            this.tip.set([]);
             if (item) {
+                this.name.destroy_all_children();
                 const words = {apps: 'Apps', downloads: 'Downloads', trash: 'Trash'}[item.kind] ?? item.app.get_name();
                 this.wide = Math.ceil(measure(words, 12.5, REGULAR)[0]) + 27;
                 text(this.name, words, rect(0, 0, this.wide, 26.3), 12.5, REGULAR, inks('menu').text, 'center');

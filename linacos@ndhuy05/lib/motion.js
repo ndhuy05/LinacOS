@@ -1,21 +1,15 @@
-// How things move: a little past where they stop, as on a Mac.
-// Most times and curves were measured on macOS 27: github.com/echo-ilovech3ss/conjunction/pull/6
+// How things move. Panels and windows come in one piece and stop where they belong. Only what is
+// pressed or dragged runs a little past that.
 import Graphene from 'gi://Graphene';
 import St from 'gi://St';
 
 const PAST = [new Graphene.Point({x: 0.25, y: 1.25}), new Graphene.Point({x: 0.5, y: 1})];
-
-// 5 % past its size after 167 ms of 320.
-const POP = [new Graphene.Point({x: 0.25, y: 1.4}), new Graphene.Point({x: 0.45, y: 1})];
 
 /** Whether the person wants things to move. */
 export const moves = () => St.Settings.get().enable_animations;
 
 /** Has what is already on its way swing. Not for `opacity`, which would run over. */
 export const swing = (actor, ...names) => names.forEach(n => actor.get_transition(n)?.set_cubic_bezier_progress(...PAST));
-
-/** The same for what springs up beside its button in 320 ms. */
-export const pop = actor => ['scale-x', 'scale-y'].forEach(n => actor.get_transition(n)?.set_cubic_bezier_progress(...POP));
 
 /**
  * Another screen may lie beside this one. Keeps an actor that comes in over the right side of its own

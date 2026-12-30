@@ -14,7 +14,7 @@ export function track(parent, value, from, to, y, name) {
     const s = put(new Slider(value), rect(from, y - 12, to - from, 24), parent);
     s.accessible_name = name;
     // It swells while it is dragged.
-    const size = new Spring(1, 26, 0.5);
+    const size = new Spring(1, 26, 0.7);
     const mover = new Mover(s, dt => {
         const moving = size.step(dt);
         s._barLevelHeight = s.get_theme_node().get_length('-barlevel-height') * size.x;

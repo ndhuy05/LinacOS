@@ -69,7 +69,7 @@ export async function openStack(uri, {x, y, foot, room, left, outside, there}) {
             sheet.close();
             open(to);
         }, ink.hover);
-        return {view, at, wide, go: new Spring(0, 17, 0.8)};
+        return {view, at, wide, go: new Spring(0, 19, 1)};
     });
     let time = 0;
     const shape = () => {

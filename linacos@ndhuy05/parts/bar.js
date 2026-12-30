@@ -319,7 +319,7 @@ export class Bar {
     }
 
     /** Opens what belongs to a title. The next one beside it is there at once, as on a Mac. */
-    open(item, ms = isPanel(item.which) ? 320 : 110) {
+    open(item, ms = isPanel(item.which) ? 220 : 150) {
         if (item.kind !== 'menu') {
             this.shell[item.kind]();
             return;

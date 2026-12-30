@@ -123,7 +123,7 @@ export function openFinder(shell, apps) {
     let items = [], pick = 0, wait = null;
     const high = new Spring(0, 17, 1), roll = new Spring(0, 28, 1);
     const sheet = new Sheet({
-        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: apps ? 90 : 80, shade: 'note',
+        name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: 140, shade: 'note',
         outside: (x, y) => shell.bar.outside(x, y),
         key: symbol => keys(symbol),
         scroll(e) {
@@ -295,10 +295,12 @@ export function openFinder(shell, apps) {
         return moving;
     });
     const dark = apps ? null : shell.bar.light('search');
-    // The list of programs comes in too large.
-    sheet.open(apps ? 300 : 170, {x: mx + mw / 2, y: my + y0 + field / 2, k: apps ? 1.1 : 0.88, shows: 100});
+    sheet.open(apps ? 260 : 200, {x: mx + mw / 2, y: my + y0 + field / 2, k: 0.94});
     entry.grab_key_focus();
     ask();
+    // Apps come with their panel, and only a search makes it shorter or longer.
+    if (apps)
+        high.jump(high.end);
     mover.go();
     return sheet;
 }

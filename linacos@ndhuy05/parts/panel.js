@@ -10,7 +10,7 @@ import {settings} from '../lib/apps.js';
 import {BOLD, box, fadeTo, fill, hex, icon, inks, press, rect, REGULAR, SEMI, SIDE as GAP, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
-import {pop, swing} from '../lib/motion.js';
+import {swing} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {Sheet} from '../lib/sheet.js';
@@ -108,7 +108,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
     let ink, open = false, seen = '', was = null, gone = false, unwait = null;
 
     const sheet = new Sheet({
-        quiet, name: 'panel', shade: 'menu', fade: 120, outside,
+        quiet, name: 'panel', shade: 'menu', fade: 150, outside,
         x: Math.max(x + WIDE + GAP > mx + mw ? Math.min(right, mx + mw - GAP) - WIDE : x, mx + GAP),
         y: Math.max(Math.min(y, foot - tall(tidy(PANELS[which](false)))), my + TOP),
         over: (px, py, inside) => !inside && over?.(px, py) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE,
@@ -135,7 +135,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
     sheet.root.add_style_class_name('linacos-panel');
 
     // Where more or less is listed it gets longer or shorter, and out of a tile it grows from there.
-    const high = new Spring(0, 22, 0.9), grown = new Spring(tile ? 0 : 1, 19, 0.8);
+    const high = new Spring(0, 22, 1), grown = new Spring(tile ? 0 : 1, 22, 1);
     const shape = () => {
         const g = grown.x, u = env.unit, to = (a, b) => a + (b - a) * g;
         const r = tile ? rect(to(x - sheet.x, 0), to(y - sheet.y, 0), to(tile.w, WIDE), to(tile.h, high.x)) : rect(0, 0, WIDE, high.x);
@@ -279,7 +279,5 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
         mover.go();
         return sheet;
     }
-    sheet.open(ms, {x: Math.min(right, x + 18), y, k: 0.6, shows: 100});
-    pop(sheet.root);
-    return sheet;
+    return sheet.open(ms, {x: Math.min(right, x + 18), y, k: 0.92});
 }

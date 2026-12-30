@@ -1,4 +1,4 @@
-// How windows come and go: they swell into place, and pour into their icon in the Dock.
+// How windows come and go: they grow into place, and pour into their icon in the Dock.
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import GObject from 'gi://GObject';
@@ -7,9 +7,10 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {EASE, LEAVE} from '../lib/draw.js';
 import {SHADER, way} from '../lib/genie.js';
 import {later} from '../lib/later.js';
-import {moves, swing} from '../lib/motion.js';
+import {moves} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 
 const POUR_S = 0.45, ASIDE_MS = 380;
@@ -55,19 +56,18 @@ export class Windows {
             return;
         // It is told that this one is over.
         actor.remove_all_transitions();
-        // A question grows out of the button that was pressed for it, and a preview out of its file.
-        const {meta_window: win} = actor, looks = win.get_wm_class() === 'org.gnome.NautilusPreviewer';
-        const from = looks ? global.display.get_tab_list(Meta.TabList.NORMAL, null).find(w => w.get_wm_class() === 'org.gnome.Nautilus') : win.get_transient_for();
-        const [px, py] = global.get_pointer(), of = from?.get_frame_rect();
-        const asked = of && px >= of.x && py >= of.y && px < of.x + of.width && py < of.y + of.height, k = asked ? 0.3 : 0.986;
-        const at = asked ? [(px - actor.x) / actor.width, (py - actor.y) / actor.height] : [0.5, 0.5];
+        // A preview grows out of its file.
+        const looks = actor.meta_window.get_wm_class() === 'org.gnome.NautilusPreviewer';
+        const of = looks && global.display.get_tab_list(Meta.TabList.NORMAL, null).find(w => w.get_wm_class() === 'org.gnome.Nautilus')?.get_frame_rect();
+        const [px, py] = global.get_pointer();
+        const file = of && px >= of.x && py >= of.y && px < of.x + of.width && py < of.y + of.height, k = file ? 0.3 : 0.94;
+        const at = file ? [(px - actor.x) / actor.width, (py - actor.y) / actor.height] : [0.5, 0.5];
         actor.set_pivot_point(...at);
-        if (looks && asked)
+        if (file)
             this.looks.set(actor, at);
-        actor.set({scale_x: k, scale_y: k, opacity: asked ? 0 : 255});
-        actor.ease({opacity: 255, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        actor.ease({scale_x: 1, scale_y: 1, duration: asked ? 450 : 110, onStopped: () => actor.set_pivot_point(0, 0)});
-        swing(actor, 'scale-x', 'scale-y');
+        actor.set({scale_x: k, scale_y: k, opacity: 0});
+        actor.ease({opacity: 255, duration: 140, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        actor.ease({scale_x: 1, scale_y: 1, duration: file ? 320 : 240, mode: EASE, onStopped: () => actor.set_pivot_point(0, 0)});
     }
 
     close(actor) {
@@ -76,16 +76,17 @@ export class Windows {
         if (!high)
             return;
         // A preview goes back into its file, and all else shrinks a little. GNOME squeezes a question flat.
-        const to = this.looks.get(actor), k = to ? 0.3 : 0.954, duration = to ? 200 : 120;
-        if (to)
-            actor.set_pivot_point(...to);
-        const mode = Clutter.AnimationMode.EASE_OUT_QUAD;
+        const to = this.looks.get(actor), k = to ? 0.3 : 0.94, duration = to ? 200 : 150;
+        // For a question GNOME moves only the height, so the way in may still run.
+        if (actor.get_transition('scale-x')?.interval.peek_final_value() === 1)
+            ['scale-x', 'opacity'].forEach(name => actor.remove_transition(name));
+        actor.set_pivot_point(...to ?? [0.5, 0.5]);
         if (!actor.get_transition('scale-x'))
-            actor.ease({scale_x: k, opacity: 0, duration, mode});
+            actor.ease({scale_x: k, opacity: 0, duration, mode: LEAVE});
         for (const [name, end] of [['scale-x', k], ['scale-y', k], ['opacity', 0]]) {
             const t = actor.get_transition(name);
             t?.set_to(end);
-            t?.set({duration, progress_mode: mode});
+            t?.set({duration, progress_mode: LEAVE});
         }
     }
 

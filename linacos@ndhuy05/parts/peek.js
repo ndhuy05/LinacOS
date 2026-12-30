@@ -1,5 +1,6 @@
 // Small live pictures of an app's windows, above its icon in the Dock.
 import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -64,10 +65,11 @@ export class Peek {
         this.root.add_child(this.body);
         all.forEach(win => win.connectObject('size-changed', () => this.item && this.open(this.item), this.body));
         own.forEach((win, i) => this.picture(win, cells[i], ink));
+        Shell.util_set_hidden_from_pick(this.root, false);
         this.root.show();
         if (fresh) {
             this.root.set({opacity: 0, translation_y: 8 * u});
-            this.root.ease({opacity: 255, translation_y: 0, duration: 150, mode: EASE});
+            this.root.ease({opacity: 255, translation_y: 0, duration: 220, mode: EASE});
             this.changed();
         } else if (other) {
             // From the icon before it glides over.
@@ -112,7 +114,8 @@ export class Peek {
         if (!this.item)
             return;
         this.item = null;
-        this.root.ease({opacity: 0, duration: 110, mode: LEAVE, onComplete: () => {
+        Shell.util_set_hidden_from_pick(this.root, true);
+        this.root.ease({opacity: 0, translation_y: 8 * env.unit, duration: 150, mode: LEAVE, onComplete: () => {
             this.root.hide();
             this.body.destroy_all_children();
         }});

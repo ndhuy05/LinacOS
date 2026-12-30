@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {appIcon, system} from '../lib/apps.js';
-import {box, fill, inks, measure, put, rect, SEMI, text} from '../lib/draw.js';
+import {box, EASE, fill, inks, measure, put, rect, SEMI, text} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {Sheet} from '../lib/sheet.js';
 import {now, windowsOf} from '../lib/windows.js';
@@ -73,7 +73,8 @@ export class Switcher {
         const choose = i => {
             pick = (i + apps.length) % apps.length;
             const x = (24 + 134 * pick) * z;
-            sheet.lit.set_position((x + 4 * z) * u, 28 * z * u);
+            // It glides from one icon to the next, but is at the first at once.
+            sheet.lit.ease({x: (x + 4 * z) * u, y: 28 * z * u, duration: sheet.lit.y ? 180 : 0, mode: EASE});
             sheet.label.destroy_all_children();
             const name = apps[pick].get_name();
             const wide = Math.min(measure(name, 12.5, SEMI)[0] + 16, w - 48 * z);
@@ -104,7 +105,7 @@ export class Switcher {
         sheet.root.connect('button-release-event', finish);
         draw();
         choose(back ? -1 : Math.min(1, apps.length - 1));
-        sheet.open();
+        sheet.open(130, {x: mx + mw / 2, y: my + mh / 2, k: 0.96, shows: 80});
         // The keys may be up again before the keyboard was ours.
         if (hold && !held())
             finish();

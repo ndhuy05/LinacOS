@@ -13,7 +13,6 @@ import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
 import {forget} from '../lib/light.js';
-import {swing} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
 import {flip, flipDark, quick} from '../lib/quick.js';
 import {openSheet, Sheet} from '../lib/sheet.js';
@@ -87,7 +86,8 @@ export function openControl(shell) {
     };
     /** What there is to choose, in the place of the tile. */
     const more = (r, which) => () => {
-        sheet.close();
+        // Sooner, as the panel grows over the writing on the tiles.
+        sheet.close(110);
         openPanel(which, {
             on: m.index, x: sheet.x + r.x, y: sheet.y + r.y, ms: 200, tile: r, quiet: true, closed: shell.bar.light('control'), outside: (x, y) => shell.bar.outside(x, y),
         });
@@ -224,46 +224,32 @@ export function openControl(shell) {
         ...my + TOP + 540 <= shell.dock.roof(m.index) ? [{r: at.glass, radius: 25, draw: line(at.glass, 'Liquid Glass', glass)}] : [],
     ];
     const places = tiles();
-    const swell = places.map(() => new Spring(0, 24, 0.45));
-    // They come one after another, those at the sign of the bar first, and go in the same way.
-    const bloom = places.map(() => new Spring(0, 21, 0.72));
-    const lag = ({r}) => Math.hypot(WIDE - r.x - r.w, r.y) / 7000;
-    let age = 0;
+    const swell = places.map(() => new Spring(0, 24, 0.7));
     // Its longer side gets 5 points longer.
     const push = i => 1 + 5 * swell[i].x / Math.max(places[i].r.w, places[i].r.h);
-    const size = i => push(i) * (0.7 + 0.3 * bloom[i].x);
     const panes = () => places.map(({r, radius}, i) => {
-        const k = size(i), [w, h] = [r.w * k, r.h * k];
+        const k = push(i), [w, h] = [r.w * k, r.h * k];
         return {make: ink.kind, ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
     });
     const sheet = new Sheet({
-        name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, fade: 280, shade: 'tile', quiet: true, panes: panes(),
+        name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, shade: 'tile', quiet: true, panes: panes(),
         outside: (x, y) => shell.bar.outside(x, y),
         closed() {
             dark();
             soon?.();
             unwatch();
-            bloom.forEach(s => s.to(0));
-            age = 0;
-            mover.go();
             signals.forEach(([o, id]) => o.disconnect(id));
         },
     });
     const views = places.map(({r}) => box(sheet.body, r));
     views.forEach(v => v.set_pivot_point(0.5, 0.5));
     const mover = new Mover(sheet.root, dt => {
-        age += dt;
-        const moving = [
-            ...swell.map(s => !s.still && s.step(dt)),
-            ...bloom.map((s, i) => !s.still && (age < lag(places[i]) || s.step(dt))),
-            ...Object.values(lamps).map(({spring: s}) => !s.still && s.step(dt)),
-        ].some(Boolean);
+        const moving = [...swell, ...Object.values(lamps).map(l => l.spring)].map(s => !s.still && s.step(dt)).some(Boolean);
         Object.values(lamps).forEach(l => l.show());
         sheet.set(panes(), 'tile');
         views.forEach((v, i) => {
             const k = push(i);
-            v.set_scale(size(i), size(i));
-            v.opacity = 255 * Math.min(Math.max(bloom[i].x, 0), 1);
+            v.set_scale(k, k);
             // Writing holds still: letters that are drawn larger show slivers of each other.
             for (const t of v.get_children().filter(c => c instanceof St.Label))
                 t.set({scale_x: 1 / k, scale_y: 1 / k, translation_x: (t.x - v.width / 2) * (1 / k - 1), translation_y: (t.y - v.height / 2) * (1 / k - 1)});
@@ -309,9 +295,8 @@ export function openControl(shell) {
     if (quick.music)
         signals.push([quick.music, quick.music.connect('player-removed', again)]);
     const dark = shell.bar.light('control');
-    bloom.forEach(s => s.to(1));
     draw();
-    sheet.open(175, {x: mx + mw - 110, y: my + 15, k: 0.9, shows: 300});
+    sheet.open(300, {x: mx + mw - 110, y: my + 15, k: 0.92});
     mover.go();
     return sheet;
 }
@@ -348,7 +333,7 @@ export class Level {
             Main.layoutManager.addTopChrome(this.root);
             // Out of the bar, and back into it.
             this.root.set_pivot_point(0.8, -0.3);
-            this.root.set({opacity: 0, scale_x: 0.8, scale_y: 0.8});
+            this.root.set({opacity: 0, scale_x: 0.92, scale_y: 0.92});
         }
         // Below a notification, which comes to the same corner.
         const {_banner: note, _bannerBin: bin} = Main.messageTray;
@@ -370,16 +355,15 @@ export class Level {
             text(this.body, label ? '' : 'Changed', rect(42, LINE_AT - 9, 200, 18), 11, REGULAR, ink.dim);
         }
         this.root.remove_all_transitions();
-        this.root.ease({opacity: 255, duration: 120, mode: EASE});
-        this.root.ease({scale_x: 1, scale_y: 1, duration: 320});
-        swing(this.root, 'scale-x', 'scale-y');
-        this.unhide = later(1500, () => this.hide(225));
+        this.root.ease({opacity: 255, duration: 160, mode: EASE});
+        this.root.ease({scale_x: 1, scale_y: 1, duration: 240, mode: EASE});
+        this.unhide = later(1500, () => this.hide(200));
     }
 
     hide(ms) {
         this.unhide?.();
         const {root} = this;
-        root?.ease({opacity: 0, scale_x: 0.88, scale_y: 0.88, duration: ms, mode: LEAVE, onComplete: () => {
+        root?.ease({opacity: 0, scale_x: 0.96, scale_y: 0.96, duration: ms, mode: LEAVE, onComplete: () => {
             root.destroy();
             if (this.root === root)
                 this.root = null;

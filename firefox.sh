@@ -99,14 +99,14 @@ cat >> "$theme/MacTahoe/parts/tabsbar.css" <<'EOF'
 
 	/* Buttons swell under the finger and swing back, and panels grow in. Menus are there at once, as on a Mac. */
 	.titlebar-button {
-		transition: scale 380ms cubic-bezier(.3, 2.2, .5, 1), background-color 200ms, box-shadow 200ms !important;
+		transition: scale 280ms cubic-bezier(.3, 1.5, .5, 1), background-color 200ms, box-shadow 200ms !important;
 	}
 	.titlebar-button:active {
 		scale: 1.25;
 	}
 	/* An outline, as a panel flickers when the button it belongs to moves. #hack outranks the rules of the theme. */
 	.toolbarbutton-1 {
-		transition: outline-width 380ms cubic-bezier(.3, 2.2, .5, 1), background-color 200ms, box-shadow 200ms !important;
+		transition: outline-width 280ms cubic-bezier(.3, 1.5, .5, 1), background-color 200ms, box-shadow 200ms !important;
 	}
 	.toolbarbutton-1:not(#hack):not(#hack):not(#hack):not(:focus-visible) {
 		outline: 0 solid var(--gnome-headerbar-button-active-background) !important;
@@ -115,13 +115,13 @@ cat >> "$theme/MacTahoe/parts/tabsbar.css" <<'EOF'
 		outline: 3px solid var(--gnome-headerbar-button-active-background) !important;
 	}
 	panel[panelopen="true"] {
-		animation: linacos-pop 320ms cubic-bezier(.25, 1.4, .45, 1) !important;
+		animation: linacos-pop 200ms cubic-bezier(.2, .9, .3, 1) !important;
 		transform-origin: 50% 0 !important;
 	}
 }
 @keyframes linacos-pop {
 	from {
-		scale: .6;
+		scale: .92;
 	}
 }
 EOF
