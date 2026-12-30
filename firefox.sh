@@ -83,6 +83,21 @@ fi
 sed -i 's|^/\*\(@import "MacTahoe/solid-menus.css";\)|\1|' "$theme/userChrome.css"
 # These would style every website too, such as the chat field of YouTube.
 sed -i -e '1i @-moz-document url-prefix("about:"), url-prefix("chrome:"), url-prefix("resource:") {' -e '$a }' "$theme"/MacTahoe/pages/{common,reader}.css
+# Its tabs share the whole width, so Firefox's change of their upper limit would hardly be seen.
+cat >> "$theme/MacTahoe/parts/tabsbar.css" <<'EOF'
+
+/* LinacOS: tabs grow and shrink */
+@media (prefers-reduced-motion: no-preference) {
+	#tabbrowser-tabs[orient="horizontal"] {
+		--tab-width-transition: flex-grow 200ms ease-out, min-width 200ms ease-out, max-width 200ms ease-out !important;
+
+		.tabbrowser-tab:not([pinned], [fadein]) {
+			flex-grow: .001 !important;
+			max-width: .1px !important;
+		}
+	}
+}
+EOF
 sed -i '1i /* LinacOS replaces this file on every update. */' "$theme"/user{Chrome,Content}.css
 
 for profile in "${profiles[@]}"; do

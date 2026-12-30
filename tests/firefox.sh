@@ -15,10 +15,11 @@ check() {
 }
 
 theme=$tmp/theme-1/other/firefox
-mkdir -p "$theme/MacTahoe/pages" "$tmp/bin"
+mkdir -p "$theme"/MacTahoe/{pages,parts} "$tmp/bin"
 echo a > "$theme/MacTahoe/theme.css"
 echo '/*@import "MacTahoe/solid-menus.css"; /**/' > "$theme/userChrome.css"
 echo b > "$theme/userContent.css"
+echo d > "$theme/MacTahoe/parts/tabsbar.css"
 echo c | tee "$theme/MacTahoe/pages/common.css" > "$theme/MacTahoe/pages/reader.css"
 tar -czf "$tmp/theme.tar.gz" -C "$tmp" theme-1
 printf '#!/bin/bash\n[ ! -e "%s/offline" ] || exit 4\ncat "%s/theme.tar.gz"\n' "$tmp" "$tmp" > "$tmp/bin/wget"
@@ -53,6 +54,7 @@ for time in first second; do
         for page in common reader; do
             check "keeps $page.css off websites, $time time" '[ "$(cat "$profile/chrome/MacTahoe/pages/$page.css")" = "$(printf "@-moz-document url-prefix(\"about:\"), url-prefix(\"chrome:\"), url-prefix(\"resource:\") {\nc\n}")" ]'
         done
+        check "lets tabs grow and shrink, $time time" '[ "$(head -1 "$profile/chrome/MacTahoe/parts/tabsbar.css")" = d ] && [ "$(grep -c "tab-width-transition: flex-grow" "$profile/chrome/MacTahoe/parts/tabsbar.css")" = 1 ]'
         check "sets each setting once, $time time" '[ "$(grep -c "^user_pref.*true); // LinacOS$" "$profile/user.js")" = 2 ]'
     done
     check "keeps other settings, $time time" 'grep -qx "user_pref(\"mine\", 1);" "$new/user.js"'
