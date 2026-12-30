@@ -9,17 +9,21 @@ headerbar button:not(.titlebutton) { border-radius: 99px; }
 headerbar .linked > button:not(.titlebutton):not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 headerbar .linked > button:not(.titlebutton):not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
-/* The three lights. */
+/* The three lights. GTK 3 cannot scale a button, but one may fill the room around it. Some apps, such as VS Code, cut off what lies outside of that. */
 .titlebar button.titlebutton, headerbar button.titlebutton {
-  min-width: 14px; min-height: 14px; padding: 0; margin: 0 1.5px; border: none; border-radius: 99px;
+  min-width: 14px; min-height: 14px; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 99px; background-clip: padding-box;
   background-image: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); text-shadow: none; -gtk-icon-shadow: none;
   color: transparent; -gtk-icon-transform: scale(0.6);
+  transition: border-color 200ms ease-out, background-color 200ms ease-out, color 120ms ease-out;
 }
 .titlebar button.titlebutton.close { background-color: #ff5f57; }
 .titlebar button.titlebutton.minimize { background-color: #febc2e; }
 .titlebar button.titlebutton.maximize { background-color: #28c840; }
 .titlebar button.titlebutton:hover { color: rgba(0, 0, 0, 0.62); }
-.titlebar button.titlebutton:active { box-shadow: inset 0 0 0 7px rgba(0, 0, 0, 0.2); }
+.titlebar button.titlebutton:active { background-clip: border-box; box-shadow: none; }
+.titlebar button.titlebutton.close:active { background-color: #cc4c46; border-color: #cc4c46; }
+.titlebar button.titlebutton.minimize:active { background-color: #cb9725; border-color: #cb9725; }
+.titlebar button.titlebutton.maximize:active { background-color: #22a336; border-color: #22a336; }
 .titlebar:backdrop button.titlebutton:not(:hover) { background-color: rgba(128, 128, 128, 0.4); box-shadow: none; }
 
 menu, .menu, .context-menu { border-radius: 12px; padding: 5px; }

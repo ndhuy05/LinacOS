@@ -137,3 +137,27 @@ tooltip > contents, tooltip { border-radius: 7px; }
 /* Rolling bars are thin and round. */
 scrollbar > range > trough > slider { border-radius: 99px; }
 dialog.alert sheet, sheet { border-radius: 26px; }
+
+/* Motion. Glass gives way under a finger and swings back, and what pops up grows out of its button. */
+button, windowcontrols > button, check, radio, scale > trough > slider {
+  transition: transform 380ms cubic-bezier(0.3, 2.2, 0.5, 1), background 160ms ease-out, box-shadow 160ms ease-out, color 160ms ease-out, filter 160ms ease-out;
+}
+button:not(.flat):active, headerbar button:active, button.circular:active { transform: scale(1.06); }
+windowcontrols > button:not(.flat):active { transform: scale(1.25); }
+scale > trough > slider:active, scale:active > trough > slider { transform: scale(1.25); }
+check:active, radio:active { transform: scale(1.15); }
+switch > slider { transition: transform 320ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+switch:active > slider { transform: scale(1.22, 1.08); }
+@keyframes linacos-pop { from { opacity: 0; transform: scale(0.6); } 35% { opacity: 1; } }
+/* GTK plays it once for each match, and only an open one has the keyboard. */
+popover:focus-within > contents { animation: linacos-pop 320ms cubic-bezier(0.25, 1.4, 0.45, 1); transform-origin: 50% 0; }
+popover.top > contents { transform-origin: 50% 100%; }
+@keyframes linacos-tick { 40% { transform: scale(1.18); } }
+check:checked, radio:checked { animation: linacos-tick 300ms ease-out; }
+/* The part of a switch between pages that is held swells, as glass does. */
+toggle-group > toggle, viewswitcher > button, stackswitcher > button, tabbar tab { transition: transform 380ms cubic-bezier(0.3, 2.2, 0.5, 1), background 160ms ease-out, box-shadow 160ms ease-out; }
+toggle-group > toggle:active, viewswitcher > button:active, stackswitcher > button:active { transform: scale(1.08); }
+tabbar tab:active { transform: scale(1.02); }
+/* The search field of Files opens out of its sign. */
+@keyframes linacos-widen { from { opacity: 0; transform: scale(0.4, 0.9); } }
+.nautilus-query-editor:focus-within { animation: linacos-widen 300ms cubic-bezier(0.25, 1.25, 0.5, 1); transform-origin: 100% 50%; }
