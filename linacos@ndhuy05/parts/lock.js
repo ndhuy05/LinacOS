@@ -221,7 +221,7 @@ class LockScreen extends Screen {
         const [, , nw, nh] = notes.get_preferred_size();
         const most = h - (UNDER_CLOCK + UP + 20) * u;
         notes.allocate(area((w - nw) / 2, UNDER_CLOCK * u, nw, Math.max(Math.min(nh, most), 0)));
-        this.under(notes, 19.5);
+        this.under(notes, 20.5);
         const [, , bw, bh] = buttons.get_preferred_size();
         buttons.allocate(area(w - bw, h - bh, bw, bh));
     }

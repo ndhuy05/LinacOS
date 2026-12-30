@@ -133,8 +133,8 @@ export function openNotes(shell) {
             if (my + TOP + y + h + GAP + WIDGET > my + mh - 16)
                 break;
             shown.add(note);
-            const view = lay(note, rect(0, y, WIDE, h), 19.5, first);
-            const b = press(view, rect(0, 0, WIDE, h), 19.5, note.title ?? '', () => {
+            const view = lay(note, rect(0, y, WIDE, h), 20.5, first);
+            const b = press(view, rect(0, 0, WIDE, h), 20.5, note.title ?? '', () => {
                 sheet.close();
                 note.activate();
             });
@@ -226,7 +226,7 @@ export class Banners {
             if (!(banner instanceof NotificationMessage))
                 return;
             // Late, or it loses the margins of the banner when that one opens under the pointer.
-            let glass = glassUnder(banner, this.bin, 'note', 19.5, true);
+            let glass = glassUnder(banner, this.bin, 'note', 20.5, true);
             glass.connect('destroy', () => (glass = null));
             // As on a Mac: the icon, the title and the words, and a cross once the pointer is there.
             banner._header.hide();

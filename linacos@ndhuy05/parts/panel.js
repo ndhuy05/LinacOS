@@ -18,7 +18,7 @@ import {sign, waves} from '../lib/signs.js';
 import {brightness, tie, track} from '../lib/slider.js';
 import {Spring} from '../lib/spring.js';
 
-const WIDE = 300, SIDE = 14.5, EDGE = 5, IN = 7;
+const WIDE = 300, SIDE = 14.5, EDGE = 5, IN = 7, ROUND = 16;
 const HIGH = {head: 31, note: 16.5, line: 12, label: 21, item: 31, slide: 30, link: 22};
 const LINE = {kind: 'line'};
 
@@ -139,7 +139,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
     const shape = () => {
         const g = grown.x, u = env.unit, to = (a, b) => a + (b - a) * g;
         const r = tile ? rect(to(x - sheet.x, 0), to(y - sheet.y, 0), to(tile.w, WIDE), to(tile.h, high.x)) : rect(0, 0, WIDE, high.x);
-        sheet.set([{make: 'menu', ...r, r: tile ? Math.max(to(tile.h / 2, 13), 0) : 13}], 'menu');
+        sheet.set([{make: 'menu', ...r, r: tile ? Math.max(to(tile.h / 2, ROUND), 0) : ROUND}], 'menu');
         sheet.body.set_clip(r.x * u, r.y * u, Math.max(r.w, 0) * u, Math.max(r.h, 0) * u);
     };
     const mover = new Mover(sheet.root, dt => {
@@ -150,7 +150,7 @@ export function openPanel(which, {on, x, right = Infinity, y, ms = 0, tile, quie
 
     const button = (r, row, hover) => {
         const said = [row.name, row.lock && 'secure', typeof row.what === 'number' && `signal ${row.what} of 3`, row.fold !== undefined && (row.fold ? 'expanded' : 'collapsed')];
-        const b = press(sheet.body, r, 7.5, said.filter(Boolean).join(', '), () => act(row), hover);
+        const b = press(sheet.body, r, ROUND - IN, said.filter(Boolean).join(', '), () => act(row), hover);
         b.row = row.name;
         return b;
     };

@@ -8,6 +8,8 @@ const KINDS = {
     dock: d => ({...both(...d ? [0.62, 0.10] : [0.73, 0.156]), shine: d ? 0.30 : 0.55, dark: [0, 0.28]}),
     switcher: d => ({...both(...d ? [0.62, 0.10] : [0.73, 0.156]), blur: 5, shine: 0.25, dark: [0, 0.45]}),
     tile: () => ({...both(0.61, 0.127), shine: 0.42, glow: 0.148, dark: [0, 0.45], most: 0.54}),
+    // A tile in light mode. It stays light until its black writing is drawn again.
+    day: () => ({...KINDS.menu(false), ...both(0.46, 0.52), shine: 0.42}),
     menu: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 6}),
     label: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), shine: 0.20, dark: [0.1, 0.2], tail: 6.2}),
     note: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 10}),
@@ -23,6 +25,7 @@ function clearest(make, dark) {
     case 'dock': return [0.94, 0.01, 0.1, 1];
     case 'tile': return [0.72, 0.015, 0.1, 1];
     case 'side': return [1.1, 0, 0.6, 1.4];
+    case 'day': return [0.50, 0.47, 0.5, 1];
     // Any clearer, and writing could not be read over the worst that may be behind it.
     case 'switcher': return dark ? [0.74, 0.03, 0.5, 1] : [0.85, 0.10, 0.5, 1];
     case 'night': return [0.56, 0, 0.5, 1];
@@ -32,6 +35,7 @@ function clearest(make, dark) {
 function densest(make, dark) {
     switch (make) {
     case 'tile': return [0.08, 0.17, 1, 1.25];
+    case 'day': return [0.08, 0.90, 1, 1.25];
     case 'night': return [0.08, 0.10, 1, 1.25];
     case 'dock': case 'switcher': return dark ? [0.08, 0.13, 1, 1.25] : [0.08, 0.70, 1, 1.25];
     default: return dark ? [0.08, 0.13, 1, 1.25] : [0.08, 0.90, 1, 1.25];

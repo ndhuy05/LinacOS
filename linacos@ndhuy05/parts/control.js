@@ -66,11 +66,17 @@ function cover(uri, show, art) {
     });
 }
 
+/** The glass of the tiles in light or dark mode and what is written on it. `on` lies on `lit`. */
+function tone() {
+    const kind = env.dark ? 'tile' : 'day', ink = inks(kind);
+    return {...ink, kind, lit: env.dark ? WHITE : ink.accent, on: env.dark ? ink.accent : WHITE};
+}
+
 export function openControl(shell) {
     const {currentMonitor: m} = Main.layoutManager, u = env.unit;
     const [mx, my, mw] = [m.x / u, m.y / u, m.width / u];
-    const ink = inks('tile');
     const signals = [], cfg = env.settings;
+    let ink = tone();
     const wifi = quick.wifi?.visible || !quick.wired?.visible;
 
     // The whole tile gives way, whichever part of it is pressed.
@@ -107,47 +113,48 @@ export function openControl(shell) {
         const live = Boolean(toggle?.visible && toggle.reactive), on = live && toggle.checked;
         const state = on ? toggle.subtitle || 'On' : live ? 'Off' : 'Not available';
         button(tile, rect(0, 0, r.w, r.h), 32, `${name}, ${state}`, more(r, which));
-        const [, disc] = [[255, 255, 255, 0.24], WHITE].map(c => fill(tile, rect(14, 14, 36, 36), 18, c));
+        const [, disc] = [ink.dark ? [255, 255, 255, 0.24] : ink.hover, ink.lit].map(c => fill(tile, rect(14, 14, 36, 36), 18, c));
         const b = button(tile, rect(14, 14, 36, 36), 18, name, () => live && flip(toggle));
         b.checked = on;
         const face = box(b, rect(0, 0, 36, 36));
-        lamp(name, on, disc, [WHITE, ink.accent].map(c => sign(face, what, 18, 18, c)));
+        lamp(name, on, disc, [ink.text, ink.on].map(c => sign(face, what, 18, 18, c)));
         const wide = r.w - 64, lines = measure(state, 11, MEDIUM)[0] > wide ? 2 : 1;
-        text(tile, name, rect(56, r.h / 2 - 9.5 - 7 * lines, wide, 16.5), 12.5, SEMI, WHITE);
-        text(tile, state, rect(56, r.h / 2 + 7 - 7 * lines, wide, lines > 1 ? 28 : 16.5), 11, MEDIUM, WHITE, 'left', lines > 1);
+        text(tile, name, rect(56, r.h / 2 - 9.5 - 7 * lines, wide, 16.5), 12.5, SEMI, ink.text);
+        text(tile, state, rect(56, r.h / 2 + 7 - 7 * lines, wide, lines > 1 ? 28 : 16.5), 11, MEDIUM, ink.text, 'left', lines > 1);
     };
     const round = (r, what, name, act, on = false) => tile => {
-        const disc = fill(tile, rect(0, 0, r.w, r.h), 32, WHITE);
+        const disc = fill(tile, rect(0, 0, r.w, r.h), 32, ink.lit);
         button(tile, rect(0, 0, r.w, r.h), 32, name, act).checked = on;
-        lamp(name, on, disc, [WHITE, ink.accent].map(c => sign(tile, what, r.w / 2, r.h / 2, c, ink.faint)));
+        lamp(name, on, disc, [ink.text, ink.on].map(c => sign(tile, what, r.w / 2, r.h / 2, c, ink.faint)));
     };
     const missing = tile => text(tile, 'Not available for this device', rect(17, LINE_AT - 9, 250, 18), 11, REGULAR, ink.dim);
     const line = (r, name, fillIn, which) => tile => {
         if (which)
             button(tile, rect(0, 0, r.w, r.h), 25, `${name} Options`, more(r, which));
-        text(tile, name, rect(16, 9.5, 200, 17), 12.5, SEMI, WHITE);
+        text(tile, name, rect(16, 9.5, 200, 17), 12.5, SEMI, ink.text);
         if (!fillIn(tile))
             missing(tile);
     };
     const light = tile => {
         const slider = value => {
-            sign(tile, 'dim', 23.4, LINE_AT, WHITE);
-            sign(tile, 'bright', 267.5, LINE_AT, WHITE);
+            sign(tile, 'dim', 23.4, LINE_AT, ink.text);
+            sign(tile, 'bright', 267.5, LINE_AT, ink.text);
             return track(tile, value, 37, 254, LINE_AT, 'Display');
         };
-        brightness(tile, m.index, slider, () => missing(tile));
+        // The box is of this drawing alone, so that an answer that comes after the next one finds it gone.
+        brightness(box(tile, rect(0, 0, 0, 0)), m.index, slider, () => missing(tile));
         return true;
     };
     const sound = tile => {
         if (!quick.sound?.visible)
             return false;
-        sign(tile, 'quiet', 21, LINE_AT, WHITE);
-        sign(tile, 'loud', 231, LINE_AT, WHITE);
+        sign(tile, 'quiet', 21, LINE_AT, ink.text);
+        sign(tile, 'loud', 231, LINE_AT, ink.text);
         tie(track(tile, 0, 34, 214, LINE_AT, 'Sound'), quick.sound.slider);
         const to = rect(292 - 40, LINE_AT - 13, 26, 26);
-        fill(tile, to, 13, [255, 255, 255, 0.2]);
+        fill(tile, to, 13, ink.dark ? [255, 255, 255, 0.2] : ink.hover);
         button(tile, to, 13, 'Sound Output', more(at.sound, 'sound'));
-        sign(tile, 'output', 292 - 27, LINE_AT, WHITE);
+        sign(tile, 'output', 292 - 27, LINE_AT, ink.text);
         return true;
     };
     const glass = tile => {
@@ -162,7 +169,7 @@ export function openControl(shell) {
     const media = tile => {
         const all = quick.players, player = all.find(p => p.status === 'Playing') ?? all[0];
         if (player?.app || player?._mprisProxy?.CanRaise)
-            button(tile, rect(0, 0, 140, 140), 32.9, 'Open Player', go(() => player.raise()));
+            button(tile, rect(0, 0, 140, 140), 34, 'Open Player', go(() => player.raise()));
         const art = fill(tile, rect(14, 14, 40, 40), 9, ink.hover);
         if (player?.trackCoverUrl) {
             cover(player.trackCoverUrl, file => {
@@ -176,7 +183,7 @@ export function openControl(shell) {
         }
         const artist = player?.trackArtists?.join(', ');
         const y = artist ? 62 : 71.5;
-        text(tile, player?.trackTitle || 'Not Playing', rect(14, y, 112, 16.5), 12.5, SEMI, WHITE);
+        text(tile, player?.trackTitle || 'Not Playing', rect(14, y, 112, 16.5), 12.5, SEMI, ink.text);
         if (artist)
             text(tile, artist, rect(14, y + 16.5, 112, 16.5), 11, MEDIUM, ink.dim);
         const buttons = [
@@ -188,7 +195,7 @@ export function openControl(shell) {
             const x = 70 - 56.8 + i * 40.8;
             if (live)
                 button(tile, rect(x, 95, 32, 32), 16, name, act);
-            sign(tile, what, x + 16, 111, live ? WHITE : i === 1 ? ink.dim : ink.faint, undefined, i === 1 ? 1 : 0.9);
+            sign(tile, what, x + 16, 111, live ? ink.text : i === 1 ? ink.dim : ink.faint, undefined, i === 1 ? 1 : 0.9);
         });
     };
 
@@ -211,7 +218,7 @@ export function openControl(shell) {
         capsule(at.cast, r => round(r, 'cast', 'Displays', go(() => settings('display')))),
         capsule(at.half, r => round(r, 'half', 'Dark Mode', flipDark, quick.dark?.checked)),
         capsule(at.shot, r => round(r, 'camera', 'Screenshot', go(() => Main.screenshotUI.open(), 0))),
-        {r: cell(2, 0, 2, 2), radius: 32.9, draw: media},
+        {r: cell(2, 0, 2, 2), radius: 34, draw: media},
         {r: at.display, radius: 25, draw: line(at.display, 'Display', light, 'display')},
         {r: at.sound, radius: 25, draw: line(at.sound, 'Sound', sound, 'sound')},
         ...my + TOP + 540 <= shell.dock.roof(m.index) ? [{r: at.glass, radius: 25, draw: line(at.glass, 'Liquid Glass', glass)}] : [],
@@ -227,7 +234,7 @@ export function openControl(shell) {
     const size = i => push(i) * (0.7 + 0.3 * bloom[i].x);
     const panes = () => places.map(({r, radius}, i) => {
         const k = size(i), [w, h] = [r.w * k, r.h * k];
-        return {make: 'tile', ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
+        return {make: ink.kind, ...rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h), r: radius * k};
     });
     const sheet = new Sheet({
         name: 'control', x: mx + mw - SIDE - WIDE + AIR, y: my + TOP - AIR, fade: 280, shade: 'tile', quiet: true, panes: panes(),
@@ -235,6 +242,7 @@ export function openControl(shell) {
         closed() {
             dark();
             soon?.();
+            unwatch();
             bloom.forEach(s => s.to(0));
             age = 0;
             mover.go();
@@ -267,14 +275,23 @@ export function openControl(shell) {
         swell[i]?.to(to);
         mover.go();
     };
-    // The sliders stay, or drawing them again would end a drag.
-    const draw = () => tiles().forEach((t, i) => {
-        if (i > 8 && views[i].get_n_children())
+    const draw = () => {
+        const turned = ink.dark !== env.dark, held = global.stage.get_grab_actor();
+        // Light or dark changes the sliders too, so it waits for the finger on one of them.
+        if (turned && held && views.some(v => v.contains(held))) {
+            again();
             return;
-        views[i].destroy_all_children();
-        bulge(i, 0);
-        t.draw(views[i]);
-    });
+        }
+        ink = tone();
+        tiles().forEach((t, i) => {
+            // The sliders stay, or drawing them again would end a drag.
+            if (i > 8 && views[i].get_n_children() && !turned)
+                return;
+            views[i].destroy_all_children();
+            bulge(i, 0);
+            t.draw(views[i]);
+        });
+    };
     let soon = null;
     const again = () => {
         soon ??= later(30, () => {
@@ -282,6 +299,7 @@ export function openControl(shell) {
             draw();
         });
     };
+    const unwatch = env.watch(again);
     for (const t of [quick.wifi, quick.wired, quick.bluetooth, quick.night, quick.focus, quick.dark].filter(Boolean)) {
         for (const what of ['checked', 'subtitle', 'visible'])
             signals.push([t, t.connect(`notify::${what}`, again)]);
@@ -325,7 +343,7 @@ export class Level {
         const fresh = !this.root;
         if (fresh) {
             this.root = new St.Widget({name: 'linacos-level', style_class: 'linacos'});
-            this.root.add_child(new Glass([{make: 'tile', ...rect(0, 0, 292, 64), r: 25}], 'tile'));
+            this.root.add_child(this.glass = new Glass());
             this.body = box(this.root, rect(0, 0, 292, 64));
             Main.layoutManager.addTopChrome(this.root);
             // Out of the bar, and back into it.
@@ -337,18 +355,19 @@ export class Level {
         const top = note && m === primaryMonitor ? Main.messageTray.get_transformed_position()[1] + bin.height : m.y;
         put(this.root, rect((m.x + m.width) / u - 292 - SIDE, Math.max(m.y / u + TOP, top / u), 292, 64));
         this.body.destroy_all_children();
-        const dim = inks('tile').dim;
-        text(this.body, name, rect(16, 9.5, 260, 17), 12.5, SEMI, WHITE);
+        const ink = tone();
+        this.glass.set([{make: ink.kind, ...rect(0, 0, 292, 64), r: 25}], 'tile');
+        text(this.body, name, rect(16, 9.5, 260, 17), 12.5, SEMI, ink.text);
         if (what)
-            icon(this.body, what, rect(16, LINE_AT - 8, 16, 16), WHITE);
+            icon(this.body, what, rect(16, LINE_AT - 8, 16, 16), ink.text);
         if (bar) {
             const wide = 232, share = Math.min(Math.max(level / Math.max(most > 0 ? most : 1, 1), 0), 1);
-            fill(this.body, rect(42, LINE_AT - 2, wide, 4), 2, [255, 255, 255, 0.22]);
-            const now = fill(this.body, rect(42, LINE_AT - 2, wide * (fresh ? share : this.share), 4), 2, WHITE);
+            fill(this.body, rect(42, LINE_AT - 2, wide, 4), 2, ink.dark ? [255, 255, 255, 0.22] : ink.line);
+            const now = fill(this.body, rect(42, LINE_AT - 2, wide * (fresh ? share : this.share), 4), 2, ink.lit);
             now.ease({width: wide * share * u, duration: 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             this.share = share;
         } else {
-            text(this.body, label ? '' : 'Changed', rect(42, LINE_AT - 9, 200, 18), 11, REGULAR, dim);
+            text(this.body, label ? '' : 'Changed', rect(42, LINE_AT - 9, 200, 18), 11, REGULAR, ink.dim);
         }
         this.root.remove_all_transitions();
         this.root.ease({opacity: 255, duration: 120, mode: EASE});

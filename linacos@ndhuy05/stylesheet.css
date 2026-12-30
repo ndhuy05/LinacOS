@@ -7,10 +7,10 @@
 
 .linacos .slider { -barlevel-height: 4px; -barlevel-background-color: rgba(255, 255, 255, 0.24); -barlevel-active-background-color: white; -barlevel-overdrive-color: white; -barlevel-overdrive-separator-width: 0; -barlevel-border-width: 0; -slider-handle-radius: 0; color: white; }
 .linacos .slider:focus { -barlevel-height: 6px; }
-.linacos-light .linacos-panel .slider { -barlevel-background-color: rgba(0, 0, 0, 0.14); -barlevel-active-background-color: #007aff; -barlevel-overdrive-color: #007aff; color: #007aff; }
+.linacos-light .linacos-panel .slider, .linacos-light #linacos-control .slider { -barlevel-background-color: rgba(0, 0, 0, 0.14); -barlevel-active-background-color: #007aff; -barlevel-overdrive-color: #007aff; color: #007aff; }
 .linacos-panel StIcon { -st-icon-style: symbolic; }
 
-.linacos-banners .notification-banner, .linacos-banners .notification-banner:hover, .linacos-banners .notification-banner:focus, .linacos-banners .notification-banner:active { width: 344px; min-height: 58px; margin: 8px; padding: 0; border: none; border-radius: 19.5px; background-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 12.5px; font-weight: 440; }
+.linacos-banners .notification-banner, .linacos-banners .notification-banner:hover, .linacos-banners .notification-banner:focus, .linacos-banners .notification-banner:active { width: 344px; min-height: 58px; margin: 8px; padding: 0; border: none; border-radius: 20.5px; background-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 12.5px; font-weight: 440; }
 .linacos-light .linacos-banners .notification-banner, .linacos-light .linacos-banners .notification-banner StLabel { color: rgba(0, 0, 0, 0.9); }
 .linacos-dark .linacos-banners .notification-banner, .linacos-dark .linacos-banners .notification-banner StLabel { color: rgba(255, 255, 255, 0.9); }
 .linacos-banners .notification-banner .message-box { padding: 11px 16px 11px 13px; margin: 0; spacing: 12px; }
@@ -68,11 +68,11 @@
 .linacos-on .linacos-lock .login-dialog-not-listed-button { background-color: transparent; border: none; box-shadow: none; margin: 0; padding: 6px 0 6px 66px; }
 .linacos-on .linacos-lock .login-dialog-not-listed-label { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.85); }
 .linacos-on .unlock-dialog-notifications-container { margin: 0; spacing: 0; width: 344px; }
-.linacos-on .unlock-dialog-notification-source { background-color: transparent; padding: 11px 15px; border-radius: 19.5px; }
+.linacos-on .unlock-dialog-notification-source { background-color: transparent; padding: 11px 15px; border-radius: 20.5px; }
 .linacos-on .linacos-lock .login-dialog-user-selection-box, .linacos-on .linacos-lock .login-dialog-user-list-view { padding: 0; margin: 0; }
 .linacos-on .quick-settings { padding: 14px; border-radius: 28px; font-family: "Inter Variable", sans-serif; font-size: 12.5px; }
 .linacos-on .quick-toggle, .linacos-on .quick-settings .icon-button, .linacos-on .quick-toggle-menu-button { background-color: rgba(255, 255, 255, 0.14); border: none; box-shadow: none; color: white; }
 .linacos-on .quick-toggle:hover, .linacos-on .quick-settings .icon-button:hover, .linacos-on .quick-toggle:focus, .linacos-on .quick-settings .icon-button:focus { background-color: rgba(255, 255, 255, 0.24); }
 .linacos-on .quick-toggle:checked { background-color: #0a84ff; }
 .linacos-on .quick-toggle-menu { background-color: rgba(40, 40, 44, 0.92); border: none; }
-.linacos-on .linacos-lock .message, .linacos-on .linacos-lock .message:hover, .linacos-on .linacos-lock .message:focus { background-color: transparent; border: none; box-shadow: none; margin: 0; border-radius: 19.5px; color: white; }
+.linacos-on .linacos-lock .message, .linacos-on .linacos-lock .message:hover, .linacos-on .linacos-lock .message:focus { background-color: transparent; border: none; box-shadow: none; margin: 0; border-radius: 20.5px; color: white; }
