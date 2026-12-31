@@ -223,8 +223,7 @@ export class Banners {
         const dress = banner => {
             if (!(banner instanceof NotificationMessage))
                 return;
-            // Late, or it loses the margins of the banner when that one opens under the pointer.
-            let glass = glassUnder(banner, this.bin, 'note', 20.5, true);
+            let glass = glassUnder(banner, this.bin, 'note', 20.5);
             glass.connect('destroy', () => (glass = null));
             // As on a Mac: the icon, the title and the words, and a cross once the pointer is there.
             banner._header.hide();

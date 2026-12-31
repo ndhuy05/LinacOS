@@ -241,17 +241,16 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
 });
 
 /**
- * Glass that lies in `parent` below everything, and is always as large as `shape` beside it. With
- * `late` it goes to its place after `shape` did, for what finds its own place while it is laid out.
+ * Glass that lies in `parent` below everything, and is always as large as `shape` beside it. It goes to
+ * its place after `shape` did: while things are laid out again, `shape` would tell it 0, 0.
  */
-export function glassUnder(shape, parent, make, r, late = false) {
+export function glassUnder(shape, parent, make, r) {
     const glass = new Glass([], make);
     // Its size must not stretch `parent`, but something without a size is not drawn.
     glass.set_size(1, 1);
-    if (!late)
-        glass.add_constraint(new Clutter.BindConstraint({source: shape, coordinate: Clutter.BindCoordinate.POSITION}));
     parent.insert_child_at_index(glass, 0);
     let there = true;
+    const draw = (x, y) => glass.set([{make, x: x / env.unit, y: y / env.unit, w: shape.width / env.unit, h: shape.height / env.unit, r}]);
     const go = () => {
         if (there) {
             // Asking for the box has `shape` laid out first. One that opens where it was before
@@ -259,19 +258,19 @@ export function glassUnder(shape, parent, make, r, late = false) {
             const box = shape.get_allocation_box();
             glass.set_position(box.x1, box.y1);
             glass.set_size(box.get_width(), box.get_height());
+            draw(0, 0);
         }
         return GLib.SOURCE_REMOVE;
     };
-    const fit = () => {
-        glass.set([{make, x: 0, y: 0, w: shape.width / env.unit, h: shape.height / env.unit, r}]);
-        if (late)
-            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, go);
-    };
-    const id = shape.connect('notify::allocation', fit);
-    glass.connect('destroy', () => {
-        there = false;
-        shape.disconnect(id);
-    });
-    fit();
+    const soon = () => global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, go);
+    shape.connectObject('notify::allocation', () => {
+        // The glass itself can move only in the next frame.
+        const {x1, y1} = shape.get_allocation_box();
+        draw(x1 - glass.x, y1 - glass.y);
+        soon();
+    }, glass);
+    glass.connect('destroy', () => (there = false));
+    draw(0, 0);
+    soon();
     return glass;
 }

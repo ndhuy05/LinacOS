@@ -88,7 +88,7 @@ export class Popups {
         const parent = pointer.get_parent();
         if (!this.dressed.has(pointer)) {
             const quick = pointer.bin.child?.has_style_class_name('quick-settings');
-            const glass = glassUnder(pointer, parent, this.locked ? 'night' : 'menu', quick ? 28 : 12, true);
+            const glass = glassUnder(pointer, parent, this.locked ? 'night' : 'menu', quick ? 28 : 12);
             MOVES.forEach(p => pointer.bind_property(p, glass, p, GObject.BindingFlags.SYNC_CREATE));
             this.keep(pointer, glass);
         }
