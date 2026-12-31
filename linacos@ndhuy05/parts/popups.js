@@ -12,7 +12,7 @@ import {WorkspaceSwitcherPopup} from 'resource:///org/gnome/shell/ui/workspaceSw
 
 import {EASE, LEAVE, SIDE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
-import {glassUnder} from '../lib/glass.js';
+import {Glass, glassUnder} from '../lib/glass.js';
 import {spring} from '../lib/motion.js';
 import {closeSheet} from '../lib/sheet.js';
 
@@ -57,6 +57,17 @@ export class Popups {
             init.call(this);
             dialog(this._dialog);
         });
+        // GNOME darkens the lowest thing in that window, which is our glass behind its side list.
+        for (const name of ['_addWindowEffect', '_removeWindowEffect']) {
+            this.ways.overrideMethod(CloseDialog.prototype, name, change => function () {
+                const actor = this._window.get_compositor_private(), lowest = actor.get_first_child(), ours = lowest instanceof Glass;
+                if (ours)
+                    actor.set_child_above_sibling(lowest, null);
+                change.call(this);
+                if (ours)
+                    actor.set_child_below_sibling(lowest, null);
+            });
+        }
         this.ways.overrideMethod(SwitcherPopup.prototype, 'show', show => function (...args) {
             const shown = show.apply(this, args);
             // It is over already when its keys are up again.
