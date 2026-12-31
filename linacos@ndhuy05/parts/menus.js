@@ -160,8 +160,8 @@ export function rowsOf(which, app, shell) {
     const some = own.includes(win), term = terminal(id), files = id === FILES;
     // The window may close while its menu is open, and GNOME crashes when it moves one that is gone.
     const still = f => () => win.get_workspace() && f();
-    // The keys go to the window, which has the keyboard again a moment after the menu closed.
-    const keys = (label, shown, ...names) => r(label, () => later(60, () => type(...names)), {key: shown, live: some});
+    // The keys go to the window, which has the keyboard again a moment after the menu closed, if no other took it.
+    const keys = (label, shown, ...names) => r(label, () => later(60, () => win === front() && type(...names)), {key: shown, live: some});
     const ctrl = (label, k, name = k.toLowerCase()) => keys(label, `Ctrl+${k}`, 'Control_L', name);
     const shift = (label, k) => keys(label, `Ctrl+Shift+${k}`, 'Control_L', 'Shift_L', k.toLowerCase());
     const cfg = env.settings, size = cfg.get_int('dock-size');
