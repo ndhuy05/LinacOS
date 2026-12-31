@@ -165,7 +165,8 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             this._again();
         if (!copy?.rect)
             return;
-        this._shrink(ctx, root, copy);
+        if (!this._shrink(ctx, root, copy))
+            return;
         const k = copy.width / (copy.rect[2] - copy.rect[0]);
         const unit = env.unit * k, size = [copy.width, copy.height];
         // From points here to pixels of the copy.
@@ -205,15 +206,22 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
         }
     }
 
-    // The copy at a half down to a 64th of its size, for the wider blurs.
+    // The copy at a half down to a 64th of its size, for the wider blurs. False if there is no room for them.
     _shrink(ctx, root, copy) {
         if (copy.shrunk === copy.serial)
-            return;
+            return true;
         let [w, h, from] = [copy.width, copy.height, copy.texture];
-        copy.small ??= [1, 2, 3, 4, 5, 6].map(() => {
-            [w, h] = [Math.max(w >> 1, 1), Math.max(h >> 1, 1)];
-            return {...createTarget(w, h, copy.format), w, h, pen: null};
-        });
+        if (!copy.small) {
+            const small = [];
+            while (small.length < 6) {
+                [w, h] = [Math.max(w >> 1, 1), Math.max(h >> 1, 1)];
+                const target = createTarget(w, h, copy.format);
+                if (!target)
+                    return false;
+                small.push({...target, w, h, pen: null});
+            }
+            copy.small = small;
+        }
         for (const s of copy.small) {
             if (s.pen === null) {
                 s.pen = base.half.copy();
@@ -229,6 +237,7 @@ export const Glass = GObject.registerClass(class LinacGlass extends Clutter.Acto
             from = s.texture;
         }
         copy.shrunk = copy.serial;
+        return true;
     }
 
     _again() {
