@@ -83,6 +83,16 @@ headerbar viewswitcher { padding: 2px; }
 .nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize) { min-width: 20px; min-height: 20px; margin: 3px; border-radius: 99px; box-shadow: none; }
 .nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; }
 
+/* An address is typed into the whole pill, as a search is. */
+.nautilus-window headerbar .linked > entry, .nautilus-window headerbar .linked > entry:focus-within { padding-left: 14px; padding-right: 14px; background: none; box-shadow: none; outline: none; }
+.nautilus-window headerbar .linked:not(.nautilus-pathbar):focus-within { background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: none; outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -2px; }
+@media (prefers-contrast: more) {
+  .nautilus-window headerbar .linked:not(.nautilus-pathbar):focus-within { outline-color: var(--accent-color); }
+}
+/* All as high as a round button. The one in the search field has margins from Files, which would make every field higher. */
+.nautilus-pathbar, headerbar splitbutton { min-height: 36px; }
+.nautilus-window .nautilus-query-editor > menubutton > button.image-button:not(.close):not(.minimize):not(.maximize) { min-width: 20px; min-height: 20px; padding: 3px; }
+
 /* Tables lie on the window, also those that an app gives a colour of its own. */
 columnview, columnview > listview { background: none; }
 
