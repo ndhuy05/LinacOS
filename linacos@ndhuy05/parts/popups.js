@@ -1,11 +1,14 @@
-// Glass under what GNOME itself pops up: its menus and its questions. The writing on them is in
-// stylesheet.css.
+// Glass under what GNOME itself pops up: its menus, its questions, its rows to choose from and its
+// screenshot tool. The writing on them is in stylesheet.css.
 import GObject from 'gi://GObject';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BoxPointer} from 'resource:///org/gnome/shell/ui/boxpointer.js';
+import {CloseDialog} from 'resource:///org/gnome/shell/ui/closeDialog.js';
 import {Dialog} from 'resource:///org/gnome/shell/ui/dialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ModalDialog, State} from 'resource:///org/gnome/shell/ui/modalDialog.js';
+import {SwitcherPopup} from 'resource:///org/gnome/shell/ui/switcherPopup.js';
+import {WorkspaceSwitcherPopup} from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 
 import {EASE, LEAVE, SIDE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
@@ -20,7 +23,7 @@ export class Popups {
         // What has glass, with how to take it away again.
         this.dressed = new Map();
         this.ways = new InjectionManager();
-        const {menu, dialog} = this;
+        const {menu, dialog, row, dots} = this;
         this.ways.overrideMethod(BoxPointer.prototype, 'open', open => function (...args) {
             menu(this);
             open.apply(this, args);
@@ -49,6 +52,22 @@ export class Popups {
             spring(button, 1.04);
             return button;
         });
+        // The question about an app that hangs lies on its window and is not a modal one.
+        this.ways.overrideMethod(CloseDialog.prototype, '_initDialog', init => function () {
+            init.call(this);
+            dialog(this._dialog);
+        });
+        this.ways.overrideMethod(SwitcherPopup.prototype, 'show', show => function (...args) {
+            const shown = show.apply(this, args);
+            // It is over already when its keys are up again.
+            if (shown && this._haveModal)
+                row(this);
+            return shown;
+        });
+        this.ways.overrideMethod(WorkspaceSwitcherPopup.prototype, 'display', display => function (...args) {
+            dots(this);
+            display.apply(this, args);
+        });
         // GNOME puts a menu right at the side of the screen when its sign is there.
         this.ways.overrideMethod(BoxPointer.prototype, '_reposition', place => function (area) {
             place.call(this, area);
@@ -65,6 +84,7 @@ export class Popups {
             was.forEach(d => d.again?.());
         });
         this.color();
+        this.camera();
     }
 
     keep(actor, glass, again) {
@@ -83,24 +103,61 @@ export class Popups {
         }});
     }
 
-    // A menu lays out nothing but what is in it, so its glass lies beside it and does as it does.
-    menu = pointer => {
-        const parent = pointer.get_parent();
-        if (!this.dressed.has(pointer)) {
-            const quick = pointer.bin.child?.has_style_class_name('quick-settings');
-            const glass = glassUnder(pointer, parent, this.locked ? 'night' : 'menu', quick ? 28 : 12);
-            MOVES.forEach(p => pointer.bind_property(p, glass, p, GObject.BindingFlags.SYNC_CREATE));
-            this.keep(pointer, glass);
+    // These lay out nothing but what is in them, so the glass lies beside and does as they do.
+    beside(actor, shape, make, r) {
+        const parent = actor.get_parent();
+        if (!this.dressed.has(actor)) {
+            const glass = glassUnder(shape, parent, this.locked ? 'night' : make, r);
+            MOVES.forEach(p => actor.bind_property(p, glass, p, GObject.BindingFlags.SYNC_CREATE));
+            this.keep(actor, glass);
         }
-        parent.set_child_below_sibling(this.dressed.get(pointer).glass, pointer);
+        parent.set_child_below_sibling(this.dressed.get(actor).glass, actor);
+    }
+
+    menu = pointer => {
+        const quick = pointer.bin.child?.has_style_class_name('quick-settings');
+        this.beside(pointer, pointer, 'menu', quick ? 28 : 12);
     };
 
     dialog = layout => {
         const {_dialog: actor} = layout;
         if (this.dressed.has(actor))
             return;
-        this.keep(actor, glassUnder(actor, layout, this.locked ? 'night' : 'dialog', 26.5), () => this.dialog(layout));
+        const glass = glassUnder(actor, layout, this.locked ? 'night' : 'dialog', 26.5);
+        // The question about an app that hangs grows and fades by itself.
+        MOVES.forEach(p => actor.bind_property(p, glass, p, GObject.BindingFlags.SYNC_CREATE));
+        this.keep(actor, glass, () => this.dialog(layout));
     };
+
+    // What is chosen from with keys: parts of the desktop, keyboards or screens.
+    row = popup => {
+        const {_switcherList: list} = popup;
+        if (!list)
+            return;
+        list.add_style_class_name('linacos-row');
+        this.beside(popup, list, 'switcher', 28);
+    };
+
+    // The dots that tell which desktop this is, right above the Dock.
+    dots = popup => {
+        for (const one of popup) {
+            const {_list: list} = one, [{primary, index}] = one.get_constraints();
+            if (this.dressed.has(list))
+                continue;
+            // In a picture of its own, glass would see nothing of the screen.
+            one.offscreen_redirect = 0;
+            this.keep(list, glassUnder(list, one, 'menu', 17));
+            const {monitors, primaryIndex} = Main.layoutManager, on = primary ? primaryIndex : index;
+            const free = Main.layoutManager.getWorkAreaForMonitor(on);
+            one.translation_y = free.y + free.height - monitors[on].y - monitors[on].height;
+        }
+    };
+
+    camera() {
+        const {_panel: panel} = Main.screenshotUI, glass = glassUnder(panel, panel.get_parent(), 'night', 32);
+        panel.bind_property('opacity', glass, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+        this.keep(panel, glass, () => this.camera());
+    }
 
     get locked() {
         return Main.sessionMode.isLocked || Main.sessionMode.isGreeter;

@@ -44,6 +44,31 @@
 .linacos-light .modal-dialog-button { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.9); }
 .linacos-light .modal-dialog-button:hover, .linacos-light .modal-dialog-button:active { background-color: rgba(0, 0, 0, 0.17); }
 .linacos-on .modal-dialog-button:default { background-color: #007aff; color: white; box-shadow: none; border: none; }
+.linacos-on .prompt-dialog { width: 272px; }
+.linacos-on .prompt-dialog, .linacos-on .prompt-dialog-password-layout { spacing: 6px; }
+.linacos-on .prompt-dialog-password-layout .prompt-dialog-password-entry { width: 250px; }
+.linacos-on .prompt-dialog-error-label, .linacos-on .prompt-dialog-info-label, .linacos-on .prompt-dialog-null-label { background-color: transparent; padding: 0; margin: 0; }
+.linacos-on .modal-dialog .prompt-dialog-error-label, .linacos-on .modal-dialog .caps-lock-warning-label { font-weight: 650; }
+.linacos-dark .modal-dialog .prompt-dialog-error-label, .linacos-dark .modal-dialog .caps-lock-warning-label { color: #ffbd45; }
+.linacos-on .run-dialog { width: 272px; padding: 14px 24px 18px; }
+.linacos-on .run-dialog-description { text-align: center; }
+.linacos-on .modal-dialog StEntry { border-radius: 10px; padding: 8px 11px; font-size: 13px; }
+.linacos-light .modal-dialog StEntry { background-color: rgba(0, 0, 0, 0.07); color: rgba(0, 0, 0, 0.9); }
+.linacos-light .modal-dialog StEntry StLabel.hint-text, .linacos-light .modal-dialog StEntry StIcon { color: rgba(0, 0, 0, 0.55); }
+.linacos-dark .modal-dialog StEntry { background-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.9); }
+.linacos-dark .modal-dialog StEntry StLabel.hint-text, .linacos-dark .modal-dialog StEntry StIcon { color: rgba(255, 255, 255, 0.55); }
+
+.linacos-on .linacos-row { background-color: transparent; border-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 13px; }
+.linacos-on .linacos-row .item-box { border-radius: 16px; }
+.linacos-light .linacos-row, .linacos-light .linacos-row .item-box { color: rgba(0, 0, 0, 0.9); }
+.linacos-light .linacos-row .item-box:selected { background-color: rgba(0, 0, 0, 0.18); }
+.linacos-on .workspace-switcher { background-color: transparent; border-color: transparent; padding: 0 8px; margin-bottom: 12px; }
+.linacos-light .ws-switcher-indicator { background-color: rgba(0, 0, 0, 0.4); }
+.linacos-light .ws-switcher-indicator:active { background-color: rgba(0, 0, 0, 0.85); }
+.linacos-on .screenshot-ui-panel { background-color: transparent; border-color: transparent; font-family: "Inter Variable", sans-serif; }
+.linacos-on .screenshot-ui-type-button, .linacos-on .screenshot-ui-show-pointer-button { background-color: transparent; }
+.linacos-on .screenshot-ui-type-button:hover, .linacos-on .screenshot-ui-show-pointer-button:hover { background-color: rgba(255, 255, 255, 0.08); }
+.linacos-on .screenshot-ui-type-button:checked, .linacos-on .screenshot-ui-show-pointer-button:checked { background-color: rgba(255, 255, 255, 0.16); }
 
 .linacos-face StLabel { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.22); }
 .linacos-on .linacos-lock { font-family: "Inter Variable", sans-serif; color: white; }
