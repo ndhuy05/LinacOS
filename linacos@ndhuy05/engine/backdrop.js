@@ -322,7 +322,8 @@ let paintingView = null;
 let paintSignalIds = [];
 
 // A recorded or shared screen is painted into a new buffer every frame. JS holds each one until a garbage
-// collection, and does not count their size, so without this they fill the memory of the computer.
+// collection, and does not count their size, so without this they fill the memory of the computer. So do the
+// copies behind a glass that changes its size.
 const FREE_MS = 500;
 let freeing = 0;
 
@@ -407,8 +408,9 @@ export class StageCopier {
         // view's far edge would round up to a pixel past the framebuffer, and past the clip.
         const fx0 = Math.max(Math.floor(x0 * scale) + ox, 0);
         const fy0 = Math.max(Math.floor(y0 * scale) + oy, 0);
-        const fx1 = Math.min(Math.ceil(x1 * scale) + ox, fb.get_width());
-        const fy1 = Math.min(Math.ceil(y1 * scale) + oy, fb.get_height());
+        // One size wherever the rect lies, or a glass that moves would need new textures in every frame.
+        const fx1 = Math.min(fx0 + Math.ceil((x1 - x0) * scale - 0.01) + 1, fb.get_width());
+        const fy1 = Math.min(fy0 + Math.ceil((y1 - y0) * scale - 0.01) + 1, fb.get_height());
         if (!(fx1 > fx0) || !(fy1 > fy0))
             return { copy, missed: false, fresh: false };
         const rect = [(fx0 - ox) / scale, (fy0 - oy) / scale, (fx1 - ox) / scale, (fy1 - oy) / scale];
@@ -449,6 +451,8 @@ export class StageCopier {
     _target(view, copy, width, height, format) {
         if (copy && copy.width === width && copy.height === height && copy.format === format)
             return copy;
+        if (copy)
+            freeSoon();
         const target = createTarget(width, height, format);
         if (!target)
             return null;
