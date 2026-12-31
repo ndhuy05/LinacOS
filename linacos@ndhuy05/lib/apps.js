@@ -126,7 +126,8 @@ export function placeIcon(parent, kind, r, full = false) {
 
 /** The icon of a program in `r`, which includes the air around it. */
 export function appIcon(parent, app, r, size = r.w) {
-    let gicon = app?.get_icon?.() ?? app ?? new Gio.ThemedIcon({name: 'application-x-executable'});
+    // A program may have no icon at all.
+    let gicon = (app?.get_icon ? app.get_icon() : app) ?? new Gio.ThemedIcon({name: 'application-x-executable'});
     // Snaps name a file, which no set could replace. One snap may hold several programs: `libreoffice_writer.desktop`.
     const snap = chosen() && /^\/snap\/([^/]+)\//.exec(gicon.to_string())?.[1];
     const name = snap && [app?.get_id?.().replace('.desktop', '').replace('_', '-'), snap].find(n => n && has(n));
