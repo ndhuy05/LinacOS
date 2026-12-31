@@ -559,17 +559,23 @@ class Dock {
     }
 
     start(item, fresh) {
-        const {app} = item, own = windowsOf(app), shown = own.filter(w => !w.minimized && w.can_minimize());
+        // Every screen has its own Dock, which hides and shows the windows of that screen.
+        const {app} = item, own = windowsOf(app), here = own.filter(w => w.get_monitor() === this.index);
+        const mine = here.length ? here : own, shown = mine.filter(w => !w.minimized && w.can_minimize());
         if (!own.length)
             this.bounce(app);
         if (fresh && app.can_open_new_window()) {
             app.open_new_window(-1);
-        } else if (!fresh && shown.length && !openSheet() && Shell.WindowTracker.get_default().focus_app === app) {
+        } else if (!fresh && here.length && !openSheet() && Shell.WindowTracker.get_default().focus_app === app &&
+                shown.some(w => w.located_on_workspace(global.workspace_manager.get_active_workspace()))) {
             shown.forEach(w => w.minimize());
         } else {
             if (!shown.length)
-                own.forEach(w => w.unminimize());
-            app.activate();
+                mine.forEach(w => w.unminimize());
+            if (here.length)
+                app.activate_window(here[0], now());
+            else
+                app.activate();
         }
     }
 
