@@ -15,7 +15,8 @@ export const forget = () => known.clear();
 
 function ask(done, ...words) {
     try {
-        const run = Gio.Subprocess.new(['ddcutil', ...words, '--brief'], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        // Some screens never answer.
+        const run = Gio.Subprocess.new(['timeout', '-k', '1', '10', 'ddcutil', ...words, '--brief'], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
         run.communicate_utf8_async(null, null, (_, res) => {
             let said = '';
             try {
@@ -26,7 +27,6 @@ function ask(done, ...words) {
             done(said);
         });
     } catch {
-        // It is not installed.
         done('');
     }
 }
