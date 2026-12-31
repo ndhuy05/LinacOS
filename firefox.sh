@@ -50,7 +50,7 @@ if [ "${1:-}" = --remove ]; then
     exit
 fi
 
-# Whether the person has a style there, or settings that cannot be written.
+# Whether the person has a style there, or something that cannot be written.
 taken() {
     local css
     for css in "$1"/chrome/user{Chrome,Content}.css; do
@@ -58,13 +58,13 @@ taken() {
             return 0
         fi
     done
-    [ -L "$1/chrome" ] || { [ -e "$1/user.js" ] && [ ! -w "$1/user.js" ]; }
+    [ ! -w "$1" ] || [ -L "$1/chrome" ] || { [ -e "$1/chrome" ] && [ ! -w "$1/chrome" ]; } || { [ -e "$1/user.js" ] && [ ! -w "$1/user.js" ]; }
 }
 profiles=()
 for prefs in "${used[@]}"; do
     profile=${prefs%/*}
     if taken "$profile"; then
-        echo "$profile has its own style or a locked user.js, so it stays as it is." >&2
+        echo "$profile has its own style or is locked, so it stays as it is." >&2
     else
         profiles+=("$profile")
     fi

@@ -3,7 +3,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 export HOME=$tmp/home
 unset XDG_CONFIG_HOME
 failed=0
@@ -32,11 +32,14 @@ own=$HOME/.mozilla/firefox/c.default
 linked=$HOME/.mozilla/firefox/e.default
 locked=$HOME/.mozilla/firefox/f.default
 unused=$HOME/.mozilla/firefox/d.default
-mkdir -p "$snap" "$new" "$own/chrome" "$linked" "$locked" "$unused"
-touch {"$snap","$new","$own","$linked","$locked"}/prefs.js
+sealed=$HOME/.mozilla/firefox/g.default
+shut=$HOME/.mozilla/firefox/h.default
+mkdir -p "$snap" "$new" "$own/chrome" "$linked" "$locked" "$unused" "$sealed/chrome" "$shut"
+touch {"$snap","$new","$own","$linked","$locked","$sealed","$shut"}/prefs.js
 ln -s "$tmp/gone" "$linked/chrome"
 echo mine > "$locked/user.js"
-chmod a-w "$locked/user.js"
+echo mine > "$sealed/chrome/customChrome.css"
+chmod a-w "$locked/user.js" "$sealed/chrome" "$shut"
 printf 'user_pref("mine", 1);' > "$new/user.js"
 echo mine > "$own/chrome/userChrome.css"
 cp -a "$HOME" "$tmp/before"
