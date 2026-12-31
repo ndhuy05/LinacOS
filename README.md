@@ -243,7 +243,7 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 ## Tests
 
 `gjs -m tests/test.js` runs the tests of the calculator, the search, the layouts and the shapes.
-`tests/firefox.sh` tests `firefox.sh` in a made-up home folder.
+`tests/install.sh` and `tests/firefox.sh` test the installers in a made-up home folder.
 
 ## Credits
 

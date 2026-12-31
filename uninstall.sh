@@ -29,7 +29,7 @@ for v in 3 4; do
     rm -f "$config/gtk-$v.0/linacos.css"
     if [ -f "$css" ]; then
         sed -i --follow-symlinks '/^@import url("linacos.css");$/d' "$css"
-        [ -s "$css" ] || rm "$css"
+        [ -s "$css" ] || [ -L "$css" ] || rm "$css"
     fi
     rmdir "$config/gtk-$v.0" 2>/dev/null || true
 done

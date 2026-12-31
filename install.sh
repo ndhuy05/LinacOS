@@ -27,10 +27,14 @@ done
 
 echo "Copying the shell"
 to=$data/gnome-shell/extensions/$id
-mkdir -p "$to"
+# The one that is there stays until the new one is whole.
+new=$data/linacos/new
+mkdir -p "$data/linacos" "$(dirname "$to")"
+rm -rf "$new"
+cp -r "$here/$id" "$new"
+glib-compile-schemas "$new/schemas"
 rm -rf "$to"
-cp -r "$here/$id" "$to"
-glib-compile-schemas "$to/schemas"
+mv "$new" "$to"
 
 if [ -z "$(fc-list 'Inter Variable')" ]; then
     echo "Adding the font Inter"
@@ -49,7 +53,6 @@ org.gnome.desktop.interface accent-color
 org.gnome.desktop.interface enable-hot-corners
 org.gnome.shell disable-user-extensions
 org.gnome.nautilus.icon-view default-zoom-level"
-mkdir -p "$data/linacos"
 touch "$before"
 while read -r schema key; do
     if ! grep -q "^$schema $key " "$before" && now=$(gsettings get "$schema" "$key" 2>/dev/null); then
