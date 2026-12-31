@@ -13,6 +13,7 @@ import {css, inks, LEAVE, measure, put, rect, REGULAR, text, TOP} from '../lib/d
 import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 import {later} from '../lib/later.js';
+import {fit, placeAt} from '../lib/layout.js';
 import {factor, place} from '../lib/lens.js';
 import {swing} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
@@ -54,13 +55,22 @@ class Dock {
         Main.layoutManager.addChrome(this.root, {trackFullscreen: true});
         Main.layoutManager.addChrome(this.strut, {affectsStruts: true, trackFullscreen: true});
         Main.layoutManager.addChrome(this.edge, {trackFullscreen: true});
+        // The Dock that came up has the pointer there.
+        Main.uiGroup.set_child_below_sibling(this.edge, this.root);
         this.mover = new Mover(this.root, dt => this.step(dt));
         this.peek = new Peek(i => this.above(i), () => {
             this.hideSoon(400);
             this.mover.go();
         });
-        // A full screen window hides the Dock.
-        this.root.connect('notify::visible', () => this.root.visible || this.peek.close());
+        // A full screen window hides the Dock, which then never hears that the button is let go.
+        this.root.connect('notify::visible', () => {
+            if (this.root.visible || this.gone)
+                return;
+            this.peek.close();
+            this.letGo();
+            this.leave();
+            again();
+        });
         this.listen();
 
         this.trash = Gio.File.new_for_uri(TRASH);
@@ -73,6 +83,8 @@ class Dock {
         // When GNOME ends it takes the Dock away first, and tells of the programs after that.
         this.root.connect('destroy', () => {
             this.gone = true;
+            // GNOME has ended the drag itself.
+            this.drag = this.held = null;
             this.mover.stop();
         });
         const again = () => {
@@ -89,18 +101,24 @@ class Dock {
             [global.display, global.display.connect('window-entered-monitor', () => this.aim())],
         ];
         this.unwatch = env.watch(() => this.build());
-        this.build();
+        try {
+            this.build();
+        } catch (e) {
+            this.destroy();
+            throw e;
+        }
         this.lookInTrash();
     }
 
     /** Everything that depends on the settings and the screen. */
-    build() {
+    build(wanted = this.wanted()) {
         const m = Main.layoutManager.monitors[this.index], u = env.unit;
         if (!m)
             return;
         this.screen = rect(m.x / u, m.y / u, m.width / u, m.height / u);
+        this.letGo();
         const was = this.size;
-        this.size = env.settings.get_int('dock-size');
+        this.size = this.fitting(wanted);
         this.hides = env.settings.get_boolean('autohide');
         this.high = this.size + 20;
         // Room for the largest icon and a name above it.
@@ -112,13 +130,13 @@ class Dock {
         [...this.items, ...this.leaving].forEach(i => i.actor.destroy());
         this.items = [];
         this.leaving = [];
-        this.refresh(true);
+        this.refresh(true, wanted);
         // It comes up from below after the login and the lock screen.
         if (this.first)
             this.slide.jump(this.away);
         this.first = false;
         // It grows or shrinks to another size.
-        if (was && was !== this.size && !this.drag) {
+        if (was && was !== this.size) {
             this.root.set_pivot_point(0.5, 1);
             this.root.set_scale(was / this.size, was / this.size);
             this.root.ease({scale_x: 1, scale_y: 1, duration: 320});
@@ -130,19 +148,31 @@ class Dock {
     }
 
     rise() {
-        this.slide.to(this.hides || Main.layoutManager._startingUp ? this.away : 0);
+        this.slide.to(this.hides && !this.used || Main.layoutManager._startingUp ? this.away : 0);
         this.mover.go();
+    }
+
+    get used() {
+        return this.pointer !== null || this.drag || this.peek.item;
     }
 
     get away() {
         return this.room - this.top + 40;
     }
 
+    fitting(wanted) {
+        return fit(env.settings.get_int('dock-size'), wanted.length - 1, this.screen.w, GAP, END);
+    }
+
     /** What belongs into the Dock now, in order. */
     wanted() {
-        const pins = getAppFavorites().getFavorites().filter(a => a.get_id() !== FILES);
-        const files = lookup(FILES);
-        const running = system().get_running().filter(a => a !== files && !pins.includes(a) && windowsOf(a).length)
+        const live = system().get_running();
+        // After an update GNOME finds a new object by the name, while the old one keeps the windows.
+        const own = a => live.find(l => l.get_id() === a?.get_id()) ?? a;
+        const pins = getAppFavorites().getFavorites().filter(a => a.get_id() !== FILES).map(own);
+        const files = own(lookup(FILES));
+        const taken = new Set([files, ...pins].map(a => a?.get_id()));
+        const running = live.filter(a => !taken.has(a.get_id()) && windowsOf(a).length && taken.add(a.get_id()))
             .sort((a, b) => a.get_pids()[0] - b.get_pids()[0]);
         const app = a => ({key: a.get_id(), kind: 'app', app: a});
         // Those that ran before keep their places.
@@ -157,20 +187,27 @@ class Dock {
         ];
     }
 
-    refresh(first = false) {
+    refresh(first = false, wanted = this.wanted()) {
         const old = new Map(this.items.map(i => [i.key, i]));
-        this.items = this.wanted().map(w => {
+        this.items = wanted.map(w => {
             const item = old.get(w.key);
             old.delete(w.key);
             return item ? Object.assign(item, w) : this.make(w, first);
         });
         for (const item of old.values()) {
+            if ([this.drag?.item, this.held?.item, this.over].includes(item))
+                this.letGo();
             item.grow.to(0);
             this.leaving.push(item);
             item.actor.ease({opacity: 0, duration: 260, onStopped: () => {
                 this.leaving = this.leaving.filter(i => i !== item);
                 item.actor.destroy();
             }});
+        }
+        // A drag ends first, and then this comes again.
+        if (!first && !this.drag && this.fitting(wanted) !== this.size) {
+            this.build(wanted);
+            return;
         }
         for (const i of this.items) {
             const open_ = i.app && windowsOf(i.app).length > 0;
@@ -317,6 +354,8 @@ class Dock {
                 this.leave();
         });
         hit.connect('button-press-event', (_, e) => {
+            if (this.drag)
+                return Clutter.EVENT_STOP;
             const item = this.itemAt(at(e)[0]);
             this.peek.close();
             if (!item)
@@ -374,12 +413,24 @@ class Dock {
         this.mover.go();
     }
 
+    /** Ends what the pointer does with an icon that goes away. */
+    letGo() {
+        const {drag, held} = this;
+        if (held)
+            this.free(held);
+        this.drag = this.held = this.over = null;
+        if (drag) {
+            Main.popModal(drag.grab);
+            this.leave();
+        }
+    }
+
     hideSoon(ms) {
         if (!this.hides)
             return;
         this.unhide?.();
         this.unhide = later(ms, () => {
-            if (this.hides && this.pointer === null && !this.drag && !this.peek.item) {
+            if (this.hides && !this.used) {
                 this.slide.to(this.away);
                 this.mover.go();
             }
@@ -416,7 +467,8 @@ class Dock {
     }
 
     lift(x, y) {
-        this.drag = {item: this.held.item, x, y: 0, grab: global.stage.grab(this.hit), pinned: getAppFavorites().isFavorite(this.held.item.key)};
+        // Keys that open something would take the pointer away in the middle of it.
+        this.drag = {item: this.held.item, x, y: 0, grab: Main.pushModal(this.hit), pinned: getAppFavorites().isFavorite(this.held.item.key)};
         this.icons.set_child_above_sibling(this.drag.item.actor, null);
         this.carry(x, y);
     }
@@ -431,7 +483,7 @@ class Dock {
         const others = this.items.filter(i => i !== d.item);
         const first = others.findIndex(i => i.kind === 'apps') + 1;
         const pins = others.filter(i => i.kind === 'app' && i.key !== FILES && getAppFavorites().isFavorite(i.key)).length;
-        const to = Math.min(Math.max(others.findIndex(i => i.x.end + i.slot / 2 > x), first), first + pins);
+        const to = placeAt(x, others.map(i => i.x.end + i.slot / 2), first, pins);
         others.splice(to, 0, d.item);
         d.pos = to - first;
         if (others.some((i, n) => i !== this.items[n])) {
@@ -442,9 +494,9 @@ class Dock {
     }
 
     drop() {
-        const {item, grab, out, pos, pinned, y} = this.drag;
-        grab.dismiss();
+        const {item, grab, out, pos, pinned, x, y} = this.drag;
         this.drag = null;
+        Main.popModal(grab);
         const pins = getAppFavorites();
         this.free({item});
         item.x.jump(item.at);
@@ -460,7 +512,8 @@ class Dock {
             pins._addFavorite(item.key, this.pinAt(pos, item.key));
         pins.emit('changed');
         this.settle();
-        this.leave();
+        if (y + this.base - this.size / 2 < this.top || !this.itemAt(x))
+            this.leave();
     }
 
     // The file manager may be among the pins, but is not shown there.
@@ -472,6 +525,8 @@ class Dock {
 
     /** For Mission Control, which lies below the Dock but has the pointer. */
     pressed(x, y) {
+        if (this.slide.end || !this.root.visible)
+            return;
         const p = this.plate, item = this.itemAt(x - this.screen.x);
         if (item && y >= this.screen.y + this.screen.h - this.room + p.y && y < this.screen.y + this.screen.h)
             this.choose(item);
@@ -627,8 +682,7 @@ class Dock {
     }
 
     destroy() {
-        this.held = null;
-        this.drag?.grab.dismiss();
+        this.letGo();
         this.unwatch();
         this.soon?.();
         this.unhide?.();
@@ -647,7 +701,8 @@ export class Docks {
         this.all = [];
         const build = () => {
             this.all.forEach(d => d.destroy());
-            this.all = Main.layoutManager.monitors.map((_, i) => new Dock(shell, i));
+            this.all = [];
+            Main.layoutManager.monitors.forEach((_, i) => this.all.push(new Dock(shell, i)));
             settle(this.all.flatMap(d => [d.root, d.strut, d.edge]));
         };
         this.signals = [
@@ -660,7 +715,12 @@ export class Docks {
                     this.bounce(app, 1);
             })]),
         ];
-        build();
+        try {
+            build();
+        } catch (e) {
+            this.destroy();
+            throw e;
+        }
     }
 
     roof = index => this.all[index].roof;

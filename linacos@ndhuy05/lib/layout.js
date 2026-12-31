@@ -1,4 +1,13 @@
-// Where windows go in Mission Control, and the days of a month.
+// Where windows go in Mission Control and icons in the Dock, and the days of a month.
+
+/** Where among icons that end at `ends` one dragged to `x` goes: at `first`, or up to `pins` places after it. */
+export function placeAt(x, ends, first, pins) {
+    const at = ends.findIndex(end => end > x);
+    return Math.min(Math.max(at < 0 ? ends.length : at, first), first + pins);
+}
+
+/** The size, `most` if possible, at which `n` icons and the line of half an icon fit on a screen this `wide`. */
+export const fit = (most, n, wide, gap, end) => Math.max(Math.min(most, Math.floor((wide - 2 * end - 16 - n * gap) / (n + 0.5))), 16);
 
 /** How many columns this wide fit into `room`. */
 export const columns = (room, wide, most) => Math.min(Math.max(Math.floor(room / wide), 1), most);

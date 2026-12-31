@@ -2,7 +2,7 @@
 import System from 'system';
 import {evaluate} from '../linacos@ndhuy05/lib/calc.js';
 import {score, best} from '../linacos@ndhuy05/lib/search.js';
-import {arrange, columns, fan, month, strip} from '../linacos@ndhuy05/lib/layout.js';
+import {arrange, columns, fan, fit, month, placeAt, strip} from '../linacos@ndhuy05/lib/layout.js';
 import {way} from '../linacos@ndhuy05/lib/genie.js';
 import {factor, place} from '../linacos@ndhuy05/lib/lens.js';
 import {look, corner} from '../linacos@ndhuy05/lib/look.js';
@@ -41,6 +41,13 @@ for (const [typed, name] of [['dơnloads', 'Downloads'], ['rétart', 'Restart'],
 same(score('ệ', 'Tai lia'), null, 'other letters');
 
 same([1920, 720, 60, -5].map(w => columns(w, 114.75, 7)), [7, 6, 1, 1], 'columns');
+// Files and Apps end at 40 and 80, two pins at 120 and 160, the line, Downloads and the trash after them.
+const ends = [40, 80, 120, 160, 180, 220, 260];
+same([0, 100, 130, 200, 259, 300].map(x => placeAt(x, ends, 2, 2)), [2, 2, 3, 4, 4, 4], 'where a dragged icon goes');
+same([[11, 1536], [11, 300], [40, 1536], [400, 1536]].map(([n, w]) => {
+    const size = fit(42, n, w, 3.7, 7.5);
+    return [size, n * (size + 3.7) + size / 2 + 15 <= w || size === 16];
+}), [[42, true], [19, true], [33, true], [16, true]], 'the Dock fits its screen');
 const area = {x: 100, y: 50, w: 1700, h: 900};
 for (let n = 1; n < 14; n++) {
     const sizes = Array.from({length: n}, (_, i) => [400 + 300 * (i % 4), 300 + 200 * (i % 3)]);
