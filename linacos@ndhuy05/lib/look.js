@@ -15,6 +15,8 @@ const KINDS = {
     note: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 10}),
     // The style of the app tints it, so this only blurs.
     side: () => ({...both(1, 0), blur: 24, colour: 1.4}),
+    // The style of the app tints this one too.
+    popup: () => ({...both(1, 0), ...PANEL, blur: 6}),
     night: () => ({light: [0.46, 0.52], own: [0.04, 0.05], ...PANEL, blur: 5}),
 };
 KINDS.dialog = KINDS.menu;
@@ -25,6 +27,7 @@ function clearest(make, dark) {
     case 'dock': return [0.94, 0.01, 0.1, 1];
     case 'tile': return [0.72, 0.015, 0.1, 1];
     case 'side': return [1.1, 0, 0.6, 1.4];
+    case 'popup': return [1, 0, 0.5, 1];
     case 'day': return [0.50, 0.47, 0.5, 1];
     // Any clearer, and writing could not be read over the worst that may be behind it.
     case 'switcher': return dark ? [0.74, 0.03, 0.5, 1] : [0.85, 0.10, 0.5, 1];
@@ -64,6 +67,7 @@ export const SHADES = {
     tile: shade(48, 0.098, 0, 41), menu: shade(9, 0.22, 4), label: shade(5, 0.12, 2), switcher: shade(20, 0.10, 6),
     note: shade(36, 0.25, 4), dialog: DEEP, night: DEEP,
 };
+SHADES.popup = SHADES.menu;
 
 /** The radius to draw and the exponent of a corner that bends earlier than a circle, as Apple's do. */
 export function corner(r, w, h) {
