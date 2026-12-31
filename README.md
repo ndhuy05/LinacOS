@@ -3,7 +3,7 @@
 <p align="center">
   The look and feel of macOS for Ubuntu 26.04, with live Liquid Glass.<br>
   It is one GNOME extension and a style for app windows. Only the login screen needs administrator rights.<br>
-  <b>260 KB of code. About 10 MB more memory. No extra load at rest.</b>
+  <b>380 KB of code. About 10 MB more memory. No extra load at rest.</b>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ the background.
 
 <table align="center">
   <tr>
-    <td align="center" valign="top" width="33%"><h3>260 KB</h3>of code, plus the font</td>
+    <td align="center" valign="top" width="33%"><h3>380 KB</h3>of code, plus the font</td>
     <td align="center" valign="top" width="33%"><h3>10 MB</h3>more memory than plain Ubuntu, 322 instead of 312 MB for the desktop</td>
     <td align="center" valign="top" width="33%"><h3>0 pictures</h3>drawn per second while nothing moves, the same as plain Ubuntu</td>
   </tr>
