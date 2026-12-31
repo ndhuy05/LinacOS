@@ -1,12 +1,14 @@
 /* LinacOS: the look of macOS for the windows of GTK 4 apps, those of GNOME included. */
 :root {
-  --window-radius: 20px;
+  --window-radius: 16px;
   --popover-shade-color: transparent;
   --headerbar-shade-color: transparent;
   --headerbar-darker-shade-color: transparent;
+  --sidebar-border-color: transparent;
+  --secondary-sidebar-border-color: transparent;
   --linacos-pill: rgb(255 255 255 / 85%);
   --linacos-lift: 0 1px 5px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 7%);
-  --linacos-side: rgb(246 246 250 / 66%);
+  --linacos-side: rgb(243 243 246 / 80%);
   --linacos-line: rgb(0 0 0 / 9%);
   --linacos-split: rgb(0 0 0 / 14%);
   --card-bg-color: rgb(0 0 0 / 3%);
@@ -84,7 +86,7 @@ headerbar viewswitcher { padding: 2px; }
 /* Tables lie on the window, also those that an app gives a colour of its own. */
 columnview, columnview > listview { background: none; }
 
-/* The list at the side is a pane of frosted glass. The shell blurs what is behind the window, so the
+/* The list at the side is glass from edge to edge. The shell blurs what is behind the window, so the
    window itself paints nothing, and everything in it but that pane does. */
 /* Only libadwaita sets --dim-opacity. Apps without it have no such pane, so their window stays solid. */
 window.csd:not(.ptyxis-window) { background: rgb(from var(--window-bg-color, @theme_bg_color) r g b / max(0%, 100% - 100 * var(--dim-opacity, 0%))); }
@@ -93,23 +95,10 @@ window.csd:not(.ptyxis-window) > dialog-host > widget > widget > toastoverlay > 
 navigation-split-view > navigation-view, overlay-split-view > widget:not(.sidebar-pane) { background-color: var(--window-bg-color, @theme_bg_color); }
 .content-pane { background-color: var(--window-bg-color, @theme_bg_color); }
 .nautilus-window .content-pane { background-color: var(--view-bg-color); }
-.sidebar-pane {
-  --linacos-bg: var(--window-bg-color, @theme_bg_color);
-  border: 6px solid var(--linacos-bg); border-right-width: 0; background-color: transparent;
-  background-image: radial-gradient(circle 14px at 100% 100%, transparent 96%, var(--linacos-bg)), radial-gradient(circle 14px at 0 100%, transparent 96%, var(--linacos-bg)),
-    radial-gradient(circle 14px at 100% 0, transparent 96%, var(--linacos-bg)), radial-gradient(circle 14px at 0 0, transparent 96%, var(--linacos-bg)), linear-gradient(var(--linacos-side), var(--linacos-side));
-  background-size: 14px 14px, 14px 14px, 14px 14px, 14px 14px, 100% 100%; background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0;
-  background-repeat: no-repeat; background-origin: padding-box; background-clip: padding-box;
-}
-.sidebar-pane:dir(rtl) { border-right-width: 6px; border-left-width: 0; }
-.nautilus-window .sidebar-pane { --linacos-bg: var(--view-bg-color); }
-.sidebar-pane > * { border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px var(--linacos-line); }
-.sidebar-pane headerbar { min-height: 40px; }
-.sidebar-pane headerbar > windowhandle > box { padding: 0 6px; }
-.sidebar-pane headerbar > windowhandle > box > widget > .start, .sidebar-pane headerbar > windowhandle > box > widget > .end { margin-top: 2px; margin-bottom: 2px; }
+.sidebar-pane { background: var(--linacos-side); }
+.sidebar-pane > * { background: none; }
 .sidebar-pane headerbar button.image-button:not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; box-shadow: none; }
 .sidebar-pane separator { background: none; }
-.sidebar-pane windowcontrols.start { margin-left: 3px; }
 .navigation-sidebar > row, placessidebar row, .sidebar-pane listview > row { border-radius: 8px; min-height: 30px; }
 .navigation-sidebar > row:selected { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .nautilus-window .navigation-sidebar > row:selected { background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; }

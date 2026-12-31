@@ -7,7 +7,8 @@ import {env} from '../lib/env.js';
 import {Glass} from '../lib/glass.js';
 
 // As wide as a side list gets, with room for its blur. What lies under the rest of a window is never seen.
-const WIDE = 360, RADIUS = 20;
+// The radius is --window-radius in apps/gtk-4.css.
+const WIDE = 360, RADIUS = 16;
 const MENUS = [Meta.WindowType.DROPDOWN_MENU, Meta.WindowType.POPUP_MENU, Meta.WindowType.COMBO];
 
 const thin = (actor, glass, opacity) => actor.get_children().forEach(c => c !== glass && (c.opacity = opacity));

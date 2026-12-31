@@ -87,6 +87,7 @@ near(look('dock', false, 0.5).light[0], 0.73, 1e-9, 'dock light');
 near(look('dock', true, 0).light[0], 0.94, 1e-9, 'dock at its clearest');
 near(look('menu', false, 1).own[0], 0.90, 1e-9, 'menu almost solid');
 near(look('tile', false, 0).blur, 0.4, 1e-9, 'clear tiles hardly blur');
+near(look('side', false, 0).blur, look('side', false, 1).blur, 1e-9, 'a side list stays blurred however clear');
 near(look('day', false, 0).own[0], 0.47, 1e-9, 'even the clearest light tile is light enough for black writing');
 for (const solid of [0, 0.5, 1])
     near(look('day', true, solid).own[0], look('day', false, solid).own[0], 1e-9, 'a light tile stays light until its writing turns too');

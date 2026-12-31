@@ -14,7 +14,7 @@ const KINDS = {
     label: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), shine: 0.20, dark: [0.1, 0.2], tail: 6.2}),
     note: d => ({...both(...d ? [0.47, 0.07] : [0.56, 0.41]), ...PANEL, blur: 10}),
     // The style of the app tints it, so this only blurs.
-    side: () => ({...both(1, 0), blur: 24, colour: 1.4}),
+    side: () => ({...both(1, 0), blur: 48, colour: 1.4}),
     // The style of the app tints this one too.
     popup: () => ({...both(1, 0), ...PANEL, blur: 6}),
     night: () => ({light: [0.46, 0.52], own: [0.04, 0.05], ...PANEL, blur: 5}),
@@ -26,7 +26,7 @@ function clearest(make, dark) {
     switch (make) {
     case 'dock': return [0.94, 0.01, 0.1, 1];
     case 'tile': return [0.72, 0.015, 0.1, 1];
-    case 'side': return [1.1, 0, 0.6, 1.4];
+    case 'side': return [1.1, 0, 1, 1.4];
     case 'popup': return [1, 0, 0.5, 1];
     case 'day': return [0.50, 0.47, 0.5, 1];
     // Any clearer, and writing could not be read over the worst that may be behind it.

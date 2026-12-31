@@ -60,8 +60,8 @@ Ubuntu was between 306 and 318 MB. LinacOS was at 328 MB after opening every pan
         <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/windows-dark.webp">
         <img src="docs/pictures/windows-light.webp" alt="A Files window with yellow, green and red buttons, round toolbar buttons and a floating side list">
       </picture>
-      <p><b>App windows</b> with the three coloured buttons at the right, round toolbar buttons, a floating
-      side list of frosted glass and blue folders. Apps made with GTK 3 or GTK 4 get this, which are most of Ubuntu's own.</p>
+      <p><b>App windows</b> with the three coloured buttons at the right, round toolbar buttons, a side
+      list of glass from edge to edge and blue folders. Apps made with GTK 3 or GTK 4 get this, which are most of Ubuntu's own.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
