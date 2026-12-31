@@ -32,3 +32,23 @@ menu menuitem:hover, .menu menuitem:hover { background-color: #007aff; color: wh
 popover.background { border-radius: 12px; }
 popover modelbutton { border-radius: 7px; }
 entry.search { border-radius: 99px; }
+
+/* Buttons and fields. Those that hang together stay straight where they meet. */
+button.text-button:not(.flat):not(.titlebutton), button.suggested-action, button.destructive-action, button.combo { border-radius: 99px; }
+entry, spinbutton { border-radius: 9px; }
+.linked:not(.vertical) > entry:not(:first-child), .linked:not(.vertical) > spinbutton:not(:first-child), .linked:not(.vertical) > button:not(:first-child), .linked:not(.vertical) > combobox:not(:first-child) button.combo { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.linked:not(.vertical) > entry:not(:last-child), .linked:not(.vertical) > spinbutton:not(:last-child), .linked:not(.vertical) > button:not(:last-child), .linked:not(.vertical) > combobox:not(:last-child) button.combo { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.linked.vertical > button:not(.titlebutton), .linked.vertical > entry, .linked.vertical > spinbutton, .linked.vertical > combobox button.combo { border-radius: 0; }
+.linked.vertical > button:first-child:not(.titlebutton), .linked.vertical > entry:first-child, .linked.vertical > spinbutton:first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+.linked.vertical > button:last-child:not(.titlebutton), .linked.vertical > entry:last-child, .linked.vertical > spinbutton:last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+
+/* Questions, as the one before logging out. */
+messagedialog.csd decoration { border-radius: 26px; }
+messagedialog.csd.background { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
+messagedialog .titlebar { border-radius: 26px 26px 0 0; }
+messagedialog.csd .dialog-action-area { margin: 4px 14px 18px; }
+messagedialog.csd .dialog-action-area button:not(.flat):not(.titlebutton) {
+  min-height: 26px; margin: 0 6px; padding: 0 14px; border: none; border-radius: 99px; box-shadow: none; font-weight: 500;
+}
+messagedialog.csd .dialog-action-area button:not(.suggested-action):not(.destructive-action) { background-image: none; background-color: alpha(currentColor, 0.1); }
+messagedialog.csd .dialog-action-area button:not(.suggested-action):not(.destructive-action):hover { background-color: alpha(currentColor, 0.17); }

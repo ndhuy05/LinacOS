@@ -22,7 +22,10 @@
     --view-bg-color: #1c1c1e;
     --card-bg-color: rgb(0 0 0 / 16%);
     --popover-bg-color: #2a2a2d;
+    --dialog-bg-color: #1c1c1e;
   }
+  /* It is as dark as the window under it. */
+  toast { background: #3a3a3d; }
 }
 
 /* The three lights, drawn as discs because the buttons are as tall as the bar.
@@ -137,6 +140,8 @@ tooltip > contents, tooltip { border-radius: 7px; }
 /* Rolling bars are thin and round. */
 scrollbar > range > trough > slider { border-radius: 99px; }
 dialog.alert sheet, sheet { border-radius: 26px; }
+/* Questions, as the one before logging out. */
+dialog.alert .response-area > button, window.messagedialog .response-area > button { min-height: 28px; padding: 0 14px; font-size: 13px; font-weight: 520; }
 
 /* Motion. Glass gives way under a finger and swings back, and what pops up grows out of its button. */
 button, windowcontrols > button, check, radio, scale > trough > slider {
