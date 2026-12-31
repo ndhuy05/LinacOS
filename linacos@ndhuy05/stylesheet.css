@@ -61,7 +61,9 @@
 .linacos-on .linacos-row { background-color: transparent; border-color: transparent; box-shadow: none; font-family: "Inter Variable", sans-serif; font-size: 13px; }
 .linacos-on .linacos-row .item-box { border-radius: 16px; }
 .linacos-light .linacos-row, .linacos-light .linacos-row .item-box { color: rgba(0, 0, 0, 0.9); }
-.linacos-light .linacos-row .item-box:selected { background-color: rgba(0, 0, 0, 0.18); }
+.linacos-dark .linacos-row .item-box:highlighted { background-color: rgba(255, 255, 255, 0.2); }
+.linacos-light .linacos-row .item-box:selected, .linacos-light .linacos-row .item-box:highlighted { background-color: rgba(0, 0, 0, 0.18); }
+.linacos-light .linacos-row .switcher-arrow { border-color: rgba(0, 0, 0, 0.6); color: rgba(0, 0, 0, 0.6); }
 .linacos-on .workspace-switcher { background-color: transparent; border-color: transparent; padding: 0 8px; margin-bottom: 12px; }
 .linacos-light .ws-switcher-indicator { background-color: rgba(0, 0, 0, 0.4); }
 .linacos-light .ws-switcher-indicator:active { background-color: rgba(0, 0, 0, 0.85); }

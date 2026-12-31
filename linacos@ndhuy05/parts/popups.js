@@ -2,6 +2,7 @@
 // screenshot tool. The writing on them is in stylesheet.css.
 import GObject from 'gi://GObject';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {AppSwitcherPopup} from 'resource:///org/gnome/shell/ui/altTab.js';
 import {BoxPointer} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import {CloseDialog} from 'resource:///org/gnome/shell/ui/closeDialog.js';
 import {Dialog} from 'resource:///org/gnome/shell/ui/dialog.js';
@@ -23,7 +24,7 @@ export class Popups {
         // What has glass, with how to take it away again.
         this.dressed = new Map();
         this.ways = new InjectionManager();
-        const {menu, dialog, row, dots} = this;
+        const {menu, dialog, row, previews, dots} = this;
         this.ways.overrideMethod(BoxPointer.prototype, 'open', open => function (...args) {
             menu(this);
             open.apply(this, args);
@@ -74,6 +75,10 @@ export class Popups {
             if (shown && this._haveModal)
                 row(this);
             return shown;
+        });
+        this.ways.overrideMethod(AppSwitcherPopup.prototype, '_createThumbnails', create => function () {
+            create.call(this);
+            previews(this);
         });
         this.ways.overrideMethod(WorkspaceSwitcherPopup.prototype, 'display', display => function (...args) {
             dots(this);
@@ -146,7 +151,19 @@ export class Popups {
         if (!list)
             return;
         list.add_style_class_name('linacos-row');
-        this.beside(popup, list, 'switcher', 28);
+        this.beside(popup, list, 'menu', 28);
+    };
+
+    // The windows of the app that is chosen in such a row.
+    previews = popup => {
+        const {_thumbnails: list} = popup, parent = popup.get_parent();
+        list.add_style_class_name('linacos-row');
+        const glass = glassUnder(list, parent, 'menu', 28);
+        const fade = () => (glass.opacity = popup.opacity * list.opacity / 255);
+        [popup, list].forEach(a => a.connectObject('notify::opacity', fade, glass));
+        fade();
+        this.keep(list, glass);
+        parent.set_child_below_sibling(glass, popup);
     };
 
     // The dots that tell which desktop this is, right above the Dock.
