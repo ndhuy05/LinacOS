@@ -79,7 +79,7 @@ export default class LinacOS extends Extension {
         if (!this.running)
             return;
         this.running = false;
-        closeSheet(0);
+        this.#end(() => closeSheet(0));
         for (const part of ['shake', 'shots', 'windows', 'swipe', 'switcher', 'banners', 'level', 'dock', 'bar', 'frost', 'gnome']) {
             this.#end(() => this[part]?.destroy());
             this[part] = null;
@@ -87,7 +87,7 @@ export default class LinacOS extends Extension {
         [stopFinder, stopTimers, stopTyping, stopApps].forEach(stop => this.#end(stop));
     }
 
-    // One part that fails must not keep the others alive on the lock screen.
+    // One part that fails must not keep the others alive.
     #end(stop) {
         try {
             stop();
@@ -104,11 +104,8 @@ export default class LinacOS extends Extension {
             Main.sessionMode.disconnect(this.mode);
         this.mode = 0;
         this.#stop();
-        this.lock?.destroy();
-        this.popups?.destroy();
+        [() => this.lock?.destroy(), () => this.popups?.destroy(), stopGlass, () => env.stop()].forEach(stop => this.#end(stop));
         this.lock = this.popups = null;
-        stopGlass();
-        env.stop();
     }
 
     // What the menus and the bar ask for.
