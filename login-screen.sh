@@ -10,7 +10,8 @@ settings=/usr/share/gdm/dconf/95-linacos
 # For everybody who has not chosen a scale, and at the login screen nobody has.
 scale=/etc/xdg/monitors.xml
 
-if [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ]; then
+# A rescue console has no sudo, but must be able to take it away.
+if [ "$(id -u)" != 0 ] || { [ -z "${SUDO_USER:-}" ] && [ "${1:-}" != --remove ]; }; then
     echo "The login screen belongs to the whole computer. Run this with sudo." >&2
     exit 1
 fi
