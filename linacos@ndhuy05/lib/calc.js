@@ -51,7 +51,7 @@ export function evaluate(text) {
     }
     try {
         const v = sum();
-        return i === s.length && Number.isFinite(v) ? String(Number(v.toPrecision(12))) : null;
+        return i === s.length && Number.isFinite(v) ? String(Number(v.toPrecision(Number.isSafeInteger(v) ? 15 : 12))) : null;
     } catch {
         return null;
     }
