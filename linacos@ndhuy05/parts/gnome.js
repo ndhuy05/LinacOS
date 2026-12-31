@@ -1,4 +1,5 @@
 // What GNOME would open itself, sent to our parts: its keys, gestures and hot corner included.
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -18,6 +19,7 @@ export class Gnome {
         to(Main.overview, 'show', state => state === ControlsState.APP_GRID ? shell.apps() : shell.mission());
         to(Main.overview, 'toggle', () => shell.mission());
         to(Main.overview, 'showApps', () => shell.apps());
+        to(Main.overview, 'focusSearch', () => shell.search());
         to(Main.panel, 'toggleCalendar', () => shell.notes());
         to(Main.panel, 'toggleQuickSettings', () => shell.control());
         // GNOME opens its overview when a person logs in. It is already on its way there when this
@@ -29,7 +31,9 @@ export class Gnome {
         this.key = GObject.signal_handler_find(global.display, {signalId: 'overlay-key'});
         if (this.key)
             GObject.signal_handler_block(global.display, this.key);
-        this.own = global.display.connect('overlay-key', () => shell.search());
+        const keyboard = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.keyboard'});
+        // With sticky keys it is only the first key of a shortcut.
+        this.own = global.display.connect('overlay-key', () => keyboard.get_boolean('stickykeys-enable') || shell.search());
         Main.wm.allowKeybinding('overlay-key', NORMAL | OVERVIEW | POPUP);
         if (Main.overview._swipeTracker)
             Main.overview._swipeTracker.enabled = false;
