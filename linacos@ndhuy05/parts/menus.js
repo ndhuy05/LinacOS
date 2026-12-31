@@ -158,6 +158,8 @@ export const titles = app => ['app', 'File', 'Edit', 'View', ...app?.get_id() ==
 export function rowsOf(which, app, shell) {
     const id = app?.get_id() ?? '', win = front(), own = windowsOf(app);
     const some = own.includes(win), term = terminal(id), files = id === FILES;
+    // The window may close while its menu is open, and GNOME crashes when it moves one that is gone.
+    const still = f => () => win.get_workspace() && f();
     // The keys go to the window, which has the keyboard again a moment after the menu closed.
     const keys = (label, shown, ...names) => r(label, () => later(60, () => type(...names)), {key: shown, live: some});
     const ctrl = (label, k, name = k.toLowerCase()) => keys(label, `Ctrl+${k}`, 'Control_L', name);
@@ -219,7 +221,7 @@ export function rowsOf(which, app, shell) {
         : [ctrl('Undo', 'Z'), shift('Redo', 'Z'), LINE, ctrl('Cut', 'X'), ctrl('Copy', 'C'), ctrl('Paste', 'V'), ctrl('Select All', 'A'), LINE, ctrl('Find…', 'F')];
     case 'View': return [
         ctrl('Actual Size', '0'), ctrl('Zoom In', '+', 'plus'), ctrl('Zoom Out', '−', 'minus'), LINE,
-        r(win?.is_fullscreen() ? 'Exit Full Screen' : 'Full Screen', () => win.is_fullscreen() ? win.unmake_fullscreen() : win.make_fullscreen(), {live: some}),
+        r(win?.is_fullscreen() ? 'Exit Full Screen' : 'Full Screen', still(() => win.is_fullscreen() ? win.unmake_fullscreen() : win.make_fullscreen()), {live: some}),
     ];
     case 'Go': return [
         r('Home', () => open(GLib.filename_to_uri(GLib.get_home_dir(), null))),
@@ -231,11 +233,11 @@ export function rowsOf(which, app, shell) {
         r('All Apps', () => shell.apps()),
     ];
     case 'Window': {
-        const to = (label, ...share) => r(label, () => snap(win, ...share), {live: some && win.allows_resize()});
+        const to = (label, ...share) => r(label, still(() => snap(win, ...share)), {live: some && win.allows_resize()});
         return [
-            r('Minimize', () => win.minimize(), {live: some && win.can_minimize()}),
-            r('Maximize or Restore', () => win.is_maximized() ? win.unmaximize() : win.maximize(), {live: some && win.can_maximize()}),
-            r('Center', () => center(win), {live: some && win.allows_move()}),
+            r('Minimize', still(() => win.minimize()), {live: some && win.can_minimize()}),
+            r('Maximize or Restore', still(() => win.is_maximized() ? win.unmaximize() : win.maximize()), {live: some && win.can_maximize()}),
+            r('Center', still(() => center(win)), {live: some && win.allows_move()}),
             LINE,
             to('Left Half', 0, 0, 0.5, 1), to('Right Half', 0.5, 0, 0.5, 1), to('Top Half', 0, 0, 1, 0.5), to('Bottom Half', 0, 0.5, 1, 0.5),
             LINE,
