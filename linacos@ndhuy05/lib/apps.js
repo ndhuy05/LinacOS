@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {env} from './env.js';
 import {css, inks, put} from './draw.js';
@@ -157,7 +158,13 @@ export function appIcon(parent, app, r, size = r.w) {
 }
 
 /** Opens an address, a folder or a file with whatever is set for it. */
-export const open = uri => Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
+export function open(uri) {
+    try {
+        Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
+    } catch (e) {
+        Main.notifyError(`${Gio.File.new_for_uri(uri).get_basename() ?? uri} could not be opened`, e.message);
+    }
+}
 
 /** Opens a page of Settings. */
 export function settings(panel = '') {

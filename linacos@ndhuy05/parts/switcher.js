@@ -77,6 +77,7 @@ export class Switcher {
             sheet.lit.ease({x: (x + 4 * z) * u, y: 28 * z * u, duration: sheet.lit.y ? 180 : 0, mode: EASE});
             sheet.label.destroy_all_children();
             const name = apps[pick].get_name();
+            sheet.root.accessible_name = name;
             const wide = Math.min(measure(name, 12.5, SEMI)[0] + 16, w - 48 * z);
             const from = Math.min(Math.max(x + 64 * z - wide / 2, 24 * z), w - 24 * z - wide);
             fill(sheet.label, rect(from, 151.5 * z, wide, 18), 9, ink.dark ? [0, 0, 0, 0.3] : [255, 255, 255, 0.3]);

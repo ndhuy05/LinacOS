@@ -79,6 +79,7 @@ export function openMission(shell, held = false) {
         put(ring, rect(to.x - 5, to.y - 5, to.w + 10, to.h + 10));
         ring.ease({opacity: 255, duration: 80});
         const title = win.get_title() || app?.get_name() || '';
+        root.accessible_name = title;
         const w = Math.min(Math.ceil(measure(title, 13, MEDIUM)[0]) + 54, Math.max(to.w, 200));
         const [x, y] = [Math.round(to.x + (to.w - w) / 2), Math.round(to.y + to.h + 10)];
         // Its own place decides on which screens it is drawn.
@@ -227,6 +228,8 @@ export function openMission(shell, held = false) {
     gather(held ? 0 : IN_MS);
     if (held)
         sheet.pull(0);
+    else
+        shell.swipe?.own(sheet);
     return sheet;
 }
 
@@ -254,13 +257,16 @@ export class Swipe {
             if (!sheet || sheet !== openSheet())
                 return;
             sheet.land(to > 0.5);
-            // Once it is open the stage does not hear of the fingers. Any sooner both would.
-            if (to > 0.5 && !sheet.own) {
-                sheet.own = this.follow(sheet.root);
-                sheet.root.connect('destroy', () => sheet.own.destroy());
-            }
+            if (to > 0.5 && !sheet.own)
+                this.own(sheet);
         });
         return tracker;
+    }
+
+    /** Once it is open the stage does not hear of the fingers. Any sooner both would. */
+    own(sheet) {
+        sheet.own = this.follow(sheet.root);
+        sheet.root.connect('destroy', () => sheet.own.destroy());
     }
 
     destroy() {

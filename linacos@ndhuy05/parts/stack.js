@@ -38,10 +38,10 @@ async function newest(folder) {
 }
 
 /** `x`, `y` is the middle of the icon in the Dock, `foot` where the fan starts and `room` how high it may be. */
-export async function openStack(uri, {x, y, foot, room, left, outside, there}) {
-    const folder = Gio.File.new_for_uri(uri), before = openSheet(), all = await newest(folder);
+export async function openStack(uri, {x, y, foot, room, left, outside, there, opened, closed}) {
+    const folder = Gio.File.new_for_uri(uri), before = openSheet(), all = await newest(folder), other = openSheet();
     // The person may have opened something else meanwhile, or locked the screen.
-    if (openSheet() !== before || !there() || Main.sessionMode.isLocked || Main.screenShield?.active)
+    if (other && other !== before || !there() || Main.sessionMode.isLocked || Main.screenShield?.active)
         return;
     if (!all?.length) {
         open(uri);
@@ -57,6 +57,7 @@ export async function openStack(uri, {x, y, foot, room, left, outside, there}) {
     const sheet = new Sheet({name: 'stack', x: 0, y: 0, outside, closed: () => {
         items.forEach(i => i.go.to(0));
         mover.go();
+        closed();
     }});
     const items = things.map(([name, gicon, to], n) => {
         const at = {x: x + places[n].x, y: foot - SIZE / 2 + places[n].y};
@@ -93,6 +94,7 @@ export async function openStack(uri, {x, y, foot, room, left, outside, there}) {
     shape();
     sheet.root.connect('destroy', () => mover.stop());
     sheet.open(260);
+    opened(sheet);
     items.forEach(i => i.go.to(1));
     mover.go();
 }

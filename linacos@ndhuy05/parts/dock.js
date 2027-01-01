@@ -153,7 +153,7 @@ class Dock {
     }
 
     get used() {
-        return this.pointer !== null || this.drag || this.peek.item;
+        return this.pointer !== null || this.drag || this.peek.item || this.sheet && this.sheet === openSheet();
     }
 
     get away() {
@@ -344,11 +344,14 @@ class Dock {
             return Clutter.EVENT_PROPAGATE;
         };
         hit.connect('enter-event', (_, e) => {
+            // While a button is held it hears of the pointer elsewhere too.
+            if (!hit.has_pointer)
+                return Clutter.EVENT_PROPAGATE;
             this.unhide?.();
             this.slide.to(0);
             return move(e);
         });
-        hit.connect('motion-event', (_, e) => move(e));
+        hit.connect('motion-event', (_, e) => this.drag || hit.has_pointer ? move(e) : Clutter.EVENT_PROPAGATE);
         hit.connect('leave-event', () => {
             if (!this.drag)
                 this.leave();
@@ -468,7 +471,7 @@ class Dock {
 
     lift(x, y) {
         // Keys that open something would take the pointer away in the middle of it.
-        this.drag = {item: this.held.item, x, y: 0, grab: Main.pushModal(this.hit), pinned: getAppFavorites().isFavorite(this.held.item.key)};
+        this.drag = {item: this.held.item, x, y: 0, from: x, grab: Main.pushModal(this.hit), pinned: getAppFavorites().isFavorite(this.held.item.key)};
         this.icons.set_child_above_sibling(this.drag.item.actor, null);
         this.carry(x, y);
     }
@@ -494,7 +497,7 @@ class Dock {
     }
 
     drop() {
-        const {item, grab, out, pos, pinned, x, y} = this.drag;
+        const {item, grab, out, pos, pinned, x, y, from} = this.drag;
         this.drag = null;
         Main.popModal(grab);
         const pins = getAppFavorites();
@@ -508,11 +511,12 @@ class Dock {
             pins._removeFavorite(item.key);
         else if (!out && pinned)
             pins.moveFavoriteToPos(item.key, this.pinAt(pos, item.key));
-        else if (!out)
+        // A click that slips a little is no wish to keep it.
+        else if (!out && Math.abs(x - from) > this.size / 2)
             pins._addFavorite(item.key, this.pinAt(pos, item.key));
         pins.emit('changed');
         this.settle();
-        if (y + this.base - this.size / 2 < this.top || !this.itemAt(x))
+        if (!this.hit.has_pointer || y + this.base - this.size / 2 < this.top || !this.itemAt(x))
             this.leave();
     }
 
@@ -554,7 +558,7 @@ class Dock {
         if (whole)
             open(uri);
         else
-            openStack(uri, {x: x + item.at, y: top + this.base - this.size / 2, foot, room: foot - y - TOP, left: x + 8, there: () => !this.gone,
+            openStack(uri, {opened: sheet => (this.sheet = sheet), closed: () => this.hideSoon(400), x: x + item.at, y: top + this.base - this.size / 2, foot, room: foot - y - TOP, left: x + 8, there: () => !this.gone,
                 outside: (...at) => this.shell.bar.outside(...at)});
     }
 
@@ -623,7 +627,7 @@ class Dock {
             ];
         }
         this.over = null;
-        openMenu(rows, {on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, ms: 150, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
+        this.sheet = openMenu(rows, {closed: () => this.hideSoon(400), on: this.index, x: this.screen.x + item.at, y: this.screen.y + this.screen.h - this.room + this.tipOf(item) - 12, ms: 150, above: true, outside: (x, y) => this.shell.bar.outside(x, y)});
         this.drawName();
     }
 
