@@ -79,9 +79,14 @@ headerbar .linked > button:not(.suggested-action):not(.destructive-action):not(.
 .nautilus-window headerbar .start stack > widget > box > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):last-child:not(:hover), headerbar splitbutton > menubutton > button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: linear-gradient(var(--linacos-split), var(--linacos-split)) 0 50% / 1px 16px no-repeat; }
 headerbar splitbutton > separator { min-width: 0; margin: 0; }
 headerbar viewswitcher { padding: 2px; }
-/* The menu at the end of the path is a round button inside its field. */
-.nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize) { min-width: 20px; min-height: 20px; margin: 3px; border-radius: 99px; box-shadow: none; }
-.nautilus-window .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; }
+/* The name of the folder stands on the bar itself. An address or a search that is typed has its pill. */
+headerbar .nautilus-pathbar { background: none; box-shadow: none; }
+headerbar .nautilus-pathbar > scrolledwindow undershoot { border: none; }
+headerbar .nautilus-path-button.current-dir label { font-size: 1.12em; font-weight: 700; }
+.nautilus-window .content-pane headerbar button.image-button:not(.close):not(.minimize):not(.maximize) image, .nautilus-window headerbar splitbutton > button image, .nautilus-window actionbar button.image-button image { -gtk-icon-size: 18px; }
+/* The menu at the end of the path is a round button. */
+headerbar .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize) { min-width: 20px; min-height: 20px; margin: 3px; border-radius: 99px; box-shadow: none; }
+headerbar .nautilus-pathbar > menubutton > button.image-button:not(.suggested-action):not(.destructive-action):not(.close):not(.minimize):not(.maximize):not(:hover):not(:checked) { background: none; }
 
 /* An address is typed into the whole pill, as a search is. */
 .nautilus-window headerbar .linked > entry, .nautilus-window headerbar .linked > entry:focus-within { padding-left: 14px; padding-right: 14px; background: none; box-shadow: none; outline: none; }
@@ -95,6 +100,16 @@ headerbar viewswitcher { padding: 2px; }
 
 /* Tables lie on the window, also those that an app gives a colour of its own. */
 columnview, columnview > listview { background: none; }
+/* The list of Files has its rows close together, and what is chosen is blue. No stripes: GTK reuses rows, so in a long folder they would jump. */
+.nautilus-list-view columnview > listview { border-spacing: 0; padding-top: 6px; }
+.nautilus-list-view .nautilus-view-cell { padding-top: 3px; padding-bottom: 3px; }
+.nautilus-list-view columnview > listview > row { border-radius: 7px; }
+/* Files turns the variable for the accent grey here, so this is the named colour. */
+.nautilus-list-view columnview > listview > row:selected { background: @accent_bg_color; color: @accent_fg_color; }
+.nautilus-list-view columnview > listview > row:selected .dim-label { opacity: 1; }
+.nautilus-list-view columnview > listview > row:selected:focus:focus-visible:not(:backdrop) { outline-color: @accent_fg_color; }
+.nautilus-list-view columnview > listview > row:selected:drop(active):not(:backdrop) { box-shadow: inset 0 0 0 1px @accent_fg_color; }
+.nautilus-list-view columnview > listview > row:selected:backdrop { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 
 /* The list at the side is glass from edge to edge. The shell blurs what is behind the window, so the
    window itself paints nothing, and everything in it but that pane does. */
