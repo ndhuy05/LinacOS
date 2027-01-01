@@ -19,7 +19,7 @@ if [ "$version" != 50 ]; then
 fi
 
 for css in "$config/gtk-3.0/gtk.css" "$config/gtk-4.0/gtk.css"; do
-    if [ -e "$css" ] && [ ! -w "$css" ]; then
+    if { [ -e "$css" ] || [ -L "$css" ]; } && [ ! -w "$css" ]; then
         echo "$css cannot be written, so app windows would not get their look. Nothing was changed." >&2
         exit 1
     fi
@@ -36,7 +36,8 @@ glib-compile-schemas "$new/schemas"
 rm -rf "$to"
 mv "$new" "$to"
 
-if [ -z "$(fc-list 'Inter Variable')" ]; then
+# The one of the login screen goes when that is taken away.
+if [ -z "$(fc-list 'Inter Variable' file | grep -v '^/usr/local/share/fonts/linacos/')" ]; then
     echo "Adding the font Inter"
     mkdir -p "$data/fonts/linacos"
     cp "$here"/fonts/* "$data/fonts/linacos/"
@@ -44,52 +45,44 @@ if [ -z "$(fc-list 'Inter Variable')" ]; then
 fi
 
 echo "Setting the look"
-# The settings as they are now, unless an earlier install wrote them down already.
-keys="org.gnome.desktop.wm.preferences button-layout
-org.gnome.desktop.interface font-name
-org.gnome.desktop.interface gtk-theme
-org.gnome.desktop.interface icon-theme
-org.gnome.desktop.interface accent-color
-org.gnome.desktop.interface enable-hot-corners
+# Yaru is Ubuntu's own look.
+dark=
+[ "$(gsettings get org.gnome.desktop.interface color-scheme)" != "'prefer-dark'" ] || dark=-dark
+theme=
+[ ! -d "/usr/share/themes/Yaru-blue$dark" ] || theme=Yaru-blue$dark
+# Icons from another set are the person's own choice.
+set=$theme
+[[ $(gsettings get org.gnome.desktop.interface icon-theme) = "'Yaru"* ]] || set=
+# What there is to set and our value for it. The hot corner goes, as only in a corner of the screen does the
+# pointer belong to the menu there. Folders are as large as in Finder.
+keys="org.gnome.desktop.wm.preferences button-layout :minimize,maximize,close
+org.gnome.desktop.interface font-name Inter Variable 10
+org.gnome.desktop.interface gtk-theme $theme
+org.gnome.desktop.interface icon-theme $set
+org.gnome.desktop.interface accent-color blue
+org.gnome.desktop.interface enable-hot-corners false
 org.gnome.shell disable-user-extensions
-org.gnome.nautilus.icon-view default-zoom-level"
+org.gnome.nautilus.icon-view default-zoom-level medium"
 touch "$before"
-while read -r schema key; do
+# An update leaves what the person has chosen since.
+while read -r schema key ours; do
     if ! grep -q "^$schema $key " "$before" && now=$(gsettings get "$schema" "$key" 2>/dev/null); then
         echo "$schema $key $now" >> "$before"
+        [ -z "$ours" ] || gsettings set "$schema" "$key" "$ours"
     fi
 done <<< "$keys"
-gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
-gsettings set org.gnome.desktop.interface font-name 'Inter Variable 10'
-gsettings set org.gnome.desktop.interface accent-color blue
-# Only in a corner of the screen does the pointer belong to the menu there.
-gsettings set org.gnome.desktop.interface enable-hot-corners false
-# Folders as large as in Finder. Files may not be there.
-gsettings set org.gnome.nautilus.icon-view default-zoom-level medium 2>/dev/null || true
-# Yaru is Ubuntu's own look.
-for key in gtk-theme icon-theme; do
-    now=$(gsettings get org.gnome.desktop.interface $key)
-    # Icons from another set are the person's own choice.
-    if [ $key = icon-theme ] && [[ $now != "'Yaru"* ]]; then
-        continue
-    fi
-    case $now in
-    *-dark\') name=Yaru-blue-dark ;;
-    *) name=Yaru-blue ;;
-    esac
-    if [ -d "/usr/share/themes/$name" ]; then
-        gsettings set org.gnome.desktop.interface $key $name
-    fi
-done
 
 # Our folders lie over Yaru's under the same names, so they stay when dark mode changes the theme.
 icons=$data/icons
 # Icons that were there under these names come back with uninstall.sh.
 if [ ! -d "$data/linacos/icons" ]; then
-    mkdir "$data/linacos/icons"
+    rm -rf "$data/linacos/icons.part"
+    mkdir "$data/linacos/icons.part"
+    # With -H for a folder that is a link, as ours are written through it.
     for name in Yaru Yaru-blue Yaru-blue-dark; do
-        [ ! -d "$icons/$name" ] || cp -a "$icons/$name" "$data/linacos/icons/"
+        [ ! -d "$icons/$name" ] || cp -aH "$icons/$name" "$data/linacos/icons.part/"
     done
+    mv "$data/linacos/icons.part" "$data/linacos/icons"
 fi
 for name in Yaru-blue Yaru-blue-dark; do
     for size in 16x16 24x24 32x32 48x48 256x256; do

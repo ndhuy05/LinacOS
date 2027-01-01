@@ -134,7 +134,7 @@ The desktop follows Ubuntu's light and dark mode. Most of these pictures follow 
   <tr>
     <td valign="top">
       <img src="docs/pictures/lock-screen.webp" alt="The lock screen with a large clock at the top, and a picture, a name and a password field on glass at the bottom">
-      <p><b>Lock screen</b> with the large clock. Move the pointer or start typing, and the password field appears.</p>
+      <p><b>Lock screen</b> with the large clock. Click or start typing, and the password field appears.</p>
     </td>
     <td valign="top">
       <img src="docs/pictures/login-screen.webp" alt="The login screen with a large clock and a list of three people">
@@ -218,7 +218,7 @@ The size of the Dock, magnification and hiding are in the menu under the Ubuntu 
 ## Turn it off or remove it
 
 - **For a while:** choose **Turn Off LinacOS** in the menu under the Ubuntu logo. Ubuntu's bar and dock come back at
-  once. The Extensions app turns LinacOS on again.
+  once. To turn LinacOS on again, run `gnome-extensions enable linacos@ndhuy05`.
 - **For good:** run `./uninstall.sh`. It puts back every setting that the installer changed.
 - **The login screen:** run `sudo ./login-screen.sh --remove`.
 

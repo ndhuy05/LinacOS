@@ -25,6 +25,7 @@ remove() {
 }
 if [ "${1:-}" = --remove ]; then
     remove
+    rm -rf "$share/linacos.new"
     echo "The login screen is Ubuntu's own again from the next start of the computer."
     exit
 fi
@@ -46,12 +47,19 @@ theirs() {
 }
 
 umask 022
+# The look that is there stays until the new one is whole.
+new=$share/linacos.new
+rm -rf "$new"
+mkdir -p "$new/fonts"
+cp -r "$here/$id" "$new/"
+cp "$here"/fonts/* "$new/fonts/"
+chmod -R u=rwX,go=rX "$new"
+glib-compile-schemas "$new/$id/schemas"
 remove
-mkdir -p "$share/gnome-shell/extensions" "$share/linacos" "$share/fonts/linacos"
-cp -r "$here/$id" "$share/gnome-shell/extensions/"
-cp "$here"/fonts/* "$share/fonts/linacos/"
-chmod -R u=rwX,go=rX "$share/gnome-shell/extensions/$id" "$share/fonts/linacos"
-glib-compile-schemas "$share/gnome-shell/extensions/$id/schemas"
+mkdir -p "$share/gnome-shell/extensions" "$share/linacos" "$share/fonts"
+mv "$new/$id" "$share/gnome-shell/extensions/"
+mv "$new/fonts" "$share/fonts/linacos"
+rmdir "$new"
 fc-cache -f "$share/fonts/linacos"
 
 # A copy, because the login screen may not look into anybody's folders.
