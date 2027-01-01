@@ -3,7 +3,6 @@ import System from 'system';
 import {evaluate} from '../linacos@ndhuy05/lib/calc.js';
 import {score, best} from '../linacos@ndhuy05/lib/search.js';
 import {arrange, columns, fan, fit, month, placeAt, strip} from '../linacos@ndhuy05/lib/layout.js';
-import {way} from '../linacos@ndhuy05/lib/genie.js';
 import {factor, place} from '../linacos@ndhuy05/lib/lens.js';
 import {look, corner} from '../linacos@ndhuy05/lib/look.js';
 import {tile} from '../linacos@ndhuy05/lib/tile.js';
@@ -61,14 +60,6 @@ same(arrange([[200, 100]], area, 13, 38)[0].w, 200, 'never enlarged');
 same(arrange([], area, 13, 38), [], 'no windows');
 same([month(2026, 12), month(2024, 2), month(2100, 2)[1], month(2027, 1)], [[2, 31], [4, 29], 28, [5, 31]], 'months');
 
-const [win, dot] = [{x: 40, y: 30, w: 800, h: 500}, {x: 700, y: 900, w: 42, h: 42}];
-same([way(0, win, dot), way(1, win, dot)], [[30, 530, 0, 0], [900, 942, 1, 1]], 'a window before and in its icon');
-for (const icon of [dot, {...dot, y: 200}, {...dot, y: 10}]) {
-    for (let t = 0; t <= 1; t += 0.05) {
-        const [top, foot, neck, gone] = way(t, win, icon);
-        same(top <= foot && neck >= gone, true, `not folded at ${t.toFixed(2)} on its way to ${icon.y}`);
-    }
-}
 const shaken = (wide, ms) => {
     const turns = new Turns();
     return Array.from({length: 60}, (_, i) => turns.add(Math.abs(i % 10 - 5) * wide / 5, i * ms / 5)).some(Boolean);

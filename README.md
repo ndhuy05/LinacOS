@@ -149,7 +149,7 @@ More to find:
 - **Every screen** has its own menu bar and Dock.
 - **The menu bar** turns its writing black on a bright wallpaper. The menu bar and the Dock can both hide until the
   pointer comes near.
-- **The Dock** lets you drag icons to reorder them, or pull one out to remove it. Windows pour into their icon, and
+- **The Dock** lets you drag icons to reorder them, or pull one out to remove it. Windows shrink into their icon, and
   Downloads fans out its newest files.
 - **An icon set of your own** stays. Ubuntu's own set, Yaru, turns blue and gets new folders.
 

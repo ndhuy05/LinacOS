@@ -1,29 +1,19 @@
-// How windows come and go: they grow into place, and pour into their icon in the Dock.
+// How windows come and go: they grow into place, and shrink into their icon in the Dock.
 import Clutter from 'gi://Clutter';
-import Cogl from 'gi://Cogl';
-import GObject from 'gi://GObject';
+import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {EASE, LEAVE} from '../lib/draw.js';
-import {SHADER, way} from '../lib/genie.js';
 import {later} from '../lib/later.js';
 import {moves} from '../lib/motion.js';
 import {Mover} from '../lib/mover.js';
+import {Spring} from '../lib/spring.js';
 
-const POUR_S = 0.45, ASIDE_MS = 380;
-
-const Genie = GObject.registerClass(class Genie extends Shell.GLSLEffect {
-    vfunc_build_pipeline() {
-        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, SHADER, 'cogl_color_out = cogl_color_in * pour(cogl_tex_coord_in[0].xy * size);', false);
-    }
-
-    tell(name, ...values) {
-        this.set_uniform_float(this.get_uniform_location(name), values.length, values);
-    }
-});
+const ASIDE_MS = 380, SIZE_MS = 340, PACE = 15;
+/** Starts at once and stops softly. */
+const GLIDE = [new Graphene.Point({x: 0.25, y: 0.75}), new Graphene.Point({x: 0.25, y: 1})];
 
 export class Windows {
     constructor() {
@@ -35,7 +25,8 @@ export class Windows {
             wm.connect('map', (_, actor) => this.open(actor)),
             wm.connect('destroy', (_, actor) => this.close(actor)),
             wm.connect('minimize', (_, actor) => this.fly(actor, 1)),
-            wm.connect('unminimize', (_, actor) => this.fly(actor, -1)),
+            wm.connect('unminimize', (_, actor) => this.fly(actor, 0)),
+            wm.connect('size-changed', (_, actor) => this.resize(actor)),
         ];
         const spaces = global.workspace_manager, on = () => spaces.get_active_workspace();
         this.space = on();
@@ -130,8 +121,28 @@ export class Windows {
         return flight;
     }
 
-    /** Sends a window into its icon with `by` 1, and has it come out again with -1. */
-    fly(actor, by) {
+    /** GNOME fades the old picture out as slowly as the window grows, so all text shows double. Here it goes first. */
+    resize(actor) {
+        const old = actor.__animationInfo?.clone;
+        if (!old)
+            return;
+        // GNOME does not move it again while it still moves, and would hold its picture until that is over.
+        if (!old.get_parent()) {
+            actor.remove_all_transitions();
+            return;
+        }
+        for (const moving of [actor, old]) {
+            for (const name of ['x', 'y', 'scale-x', 'scale-y', 'translation-x', 'translation-y']) {
+                const t = moving.get_transition(name);
+                t?.set_duration(SIZE_MS);
+                t?.set_cubic_bezier_progress(...GLIDE);
+            }
+        }
+        old.get_transition('opacity')?.set_duration(100);
+    }
+
+    /** Sends a window into its icon with `end` 1, and has it come out again with 0. */
+    fly(actor, end) {
         const [aimed, icon] = actor.meta_window.get_icon_geometry(), under = this.flights.get(actor);
         // Without animations nothing moves, and a window that fills the screen only fades.
         if (!aimed || !actor.get_transition('scale-x')) {
@@ -141,33 +152,28 @@ export class Windows {
         actor.remove_all_transitions();
         const frame = actor.meta_window.get_frame_rect(), all = actor.meta_window.get_buffer_rect();
         actor.set_position(all.x, all.y);
-        if (under?.by) {
-            under.by = by;
-            actor.opacity = by < 0 ? 0 : 255;
+        if (under?.way) {
+            under.way.to(end);
+            actor.opacity = end ? 255 : 0;
             return;
         }
         under?.end();
-        const room = all.union(icon);
-        const view = new Clutter.Actor({x: room.x, y: room.y, width: room.width, height: room.height, clip_to_allocation: true});
-        view.add_child(new Clutter.Clone({source: actor, x: all.x - room.x, y: all.y - room.y, width: all.width, height: all.height}));
-        const genie = new Genie();
-        view.add_effect(genie);
+        const middle = r => [r.x + r.width / 2, r.y + r.height / 2], [x, y] = middle(frame), [toX, toY] = middle(icon);
+        const view = new Clutter.Clone({source: actor, x: all.x, y: all.y, width: all.width, height: all.height});
+        view.set_pivot_point((x - all.x) / all.width, (y - all.y) / all.height);
         Main.uiGroup.insert_child_above(view, global.window_group);
-        const box = r => ({x: r.x - room.x, y: r.y - room.y, w: r.width, h: r.height}), [from, to] = [box(frame), box(icon)];
-        const flight = Object.assign(this.begin(actor, view, by < 0), {by, t: by > 0 ? 0 : 1});
-        genie.tell('size', room.width, room.height);
-        genie.tell('win', ...Object.values(from));
-        genie.tell('icon', ...Object.values(to));
+        const way = new Spring(1 - end, PACE, 1), small = icon.width / Math.max(frame.width, frame.height);
+        way.to(end);
+        const flight = Object.assign(this.begin(actor, view, !end), {way});
         const shape = () => {
-            genie.tell('way', ...way(flight.t, from, to));
-            genie.queue_repaint();
-            // Its last bit fades on the icon.
-            view.opacity = 255 * Math.min((1 - flight.t) * 8, 1);
+            const k = 1 + (small - 1) * way.x;
+            // It fades over the last third of its way.
+            view.set({scale_x: k, scale_y: k, translation_x: (toX - x) * way.x, translation_y: (toY - y) * way.x,
+                opacity: 255 * Math.min((1 - way.x) / 0.3, 1)});
         };
         const mover = new Mover(view, dt => {
-            flight.t = Math.min(Math.max(flight.t + flight.by * dt / POUR_S, 0), 1);
+            const moving = way.step(dt);
             shape();
-            const moving = flight.t !== (flight.by > 0 ? 1 : 0);
             if (!moving)
                 flight.end();
             return moving;
