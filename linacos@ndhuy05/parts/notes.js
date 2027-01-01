@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
+import {fixMarkup} from 'resource:///org/gnome/shell/misc/util.js';
 import {NotificationMessage} from 'resource:///org/gnome/shell/ui/messageList.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -28,10 +29,11 @@ function words(note) {
     const body = (note.body ?? '').replace(/\s+/g, ' ');
     if (!note.useBodyMarkup)
         return body;
+    const bare = body.replace(/<\/?[a-z][^>]*>/gi, '');
     try {
-        return Pango.parse_markup(body, -1, '')[2];
+        return Pango.parse_markup(bare, -1, '')[2];
     } catch {
-        return body.replace(/<[^>]*>/g, '');
+        return Pango.parse_markup(fixMarkup(bare, true), -1, '')[2];
     }
 }
 
@@ -128,11 +130,13 @@ export function openNotes(shell) {
         for (const note of list) {
             const says = words(note);
             const lines = says ? Math.min(Math.round(measure(says, 12.5, REGULAR, WIDE - 57.5 - 16)[1] / 15), 2) : 0;
-            const h = lines > 1 ? 74.5 : 58;
+            const high = lines > 1 ? 74.5 : 58, h = high + (note.actions.length ? 34 : 0);
             // What does not fit comes up when others are gone.
             if (my + TOP + y + h + GAP + WIDGET > my + mh - 16)
                 break;
             shown.add(note);
+            // What is seen here must not drop in later.
+            note.acknowledged = true;
             const view = lay(note, rect(0, y, WIDE, h), 20.5, first);
             const b = press(view, rect(0, 0, WIDE, h), 20.5, note.title ?? '', () => {
                 sheet.close();
@@ -140,14 +144,25 @@ export function openNotes(shell) {
             });
             // A picture that came with it, such as a face, stays as it is.
             if (note.gicon instanceof Gio.FileIcon)
-                icon(view, note.gicon, rect(12.5, h / 2 - 16, 32, 32));
+                icon(view, note.gicon, rect(12.5, high / 2 - 16, 32, 32));
             else
-                appIcon(view, note.gicon ?? note.source?.icon, rect(8.5, h / 2 - 20, 40, 40));
+                appIcon(view, note.gicon ?? note.source?.icon, rect(8.5, high / 2 - 20, 40, 40));
             const from = note.source?.title ?? '';
             const w = Math.min(Math.ceil(measure(from, 11, REGULAR)[0]) + 1, WIDE * 0.4);
             text(view, from, rect(WIDE - 16 - w, 12.5, w, 16.5), 11, REGULAR, ink.dim, 'right');
             text(view, note.title ?? '', rect(57.5, 12.5, WIDE - 57.5 - 16 - 8 - w, 16.5), 12.5, SEMI, ink.text);
-            text(view, says, rect(57.5, 29, WIDE - 57.5 - 16, h - 40), 12.5, REGULAR, ink.text, 'left', lines > 1);
+            text(view, says, rect(57.5, 29, WIDE - 57.5 - 16, high - 40), 12.5, REGULAR, ink.text, 'left', lines > 1);
+            let right = WIDE - 12;
+            for (const a of note.actions.slice(0, 3).toReversed()) {
+                const wide = Math.min(Math.ceil(measure(a.label, 12.5, MEDIUM)[0]) + 24, 101), r = rect(right - wide, high - 4, wide, 26);
+                fill(view, r, 13, ink.hover);
+                press(view, r, 13, a.label, () => {
+                    sheet.close();
+                    a.activate();
+                }, ink.hover);
+                text(view, a.label, rect(r.x + 8, r.y, wide - 16, r.h), 12.5, MEDIUM, ink.text, 'center');
+                right = r.x - 8;
+            }
             const away = cross(view, 3, 3, 'Clear', () => note.destroy());
             const show = () => away.forEach(a => (a.opacity = b.hover || away[0].hover || away[0].has_key_focus() ? 255 : 0));
             for (const a of [b, away[0]])
@@ -177,9 +192,12 @@ export function openNotes(shell) {
             draw();
         });
     };
-    const watching = new Map([[Main.messageTray, [Main.messageTray.connect('queue-changed', again)]]]);
-    for (const s of Main.messageTray.getSources())
-        watching.set(s, [s.connect('notification-added', again), s.connect('notification-removed', again), s.connect('destroy', () => watching.delete(s))]);
+    const watch = s => watching.set(s, [s.connect('notification-added', again), s.connect('notification-removed', again), s.connect('destroy', () => watching.delete(s))]);
+    const watching = new Map([[Main.messageTray, [Main.messageTray.connect('queue-changed', again), Main.messageTray.connect('source-added', (_, s) => {
+        watch(s);
+        again();
+    })]]]);
+    Main.messageTray.getSources().forEach(watch);
     const dark = shell.bar.light('notes');
     draw(true);
     notes().forEach(n => (n.acknowledged = true));
