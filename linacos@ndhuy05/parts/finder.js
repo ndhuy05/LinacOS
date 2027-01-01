@@ -1,4 +1,5 @@
 // Spotlight, and the panel with every app: a field to type in, and a pane of what fits below it.
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -57,7 +58,8 @@ function known(shell, query) {
     const out = best(query, installed(), a => a.get_name(), 6).map(([s, app]) => [s, {name: app.get_name(), sub: 'App', picture: appPicture(app), act: start(app)}]);
     const pages = system().get_installed().filter(i => /^gnome-.*-panel\.desktop$/.test(i.get_id()));
     out.push(...best(query, pages, i => i.get_name(), 3).map(([s, i]) => [s - 50, {name: i.get_name(), sub: 'Settings', picture: glyph('emblem-system-symbolic', GREY), act: () => i.launch([], global.create_app_launch_context(0, -1))}]));
-    out.push(...best(query, commands(shell), c => c.name, 2).map(([s, c]) => [s - 60, c]));
+    // Some act at once, so a loose fit is not enough: `send` is in `Suspend`.
+    out.push(...best(query, commands(shell), c => c.name, 2).filter(([s]) => s > 400).map(([s, c]) => [s - 60, c]));
     const rows = out.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, row]) => row);
     const sum = evaluate(query);
     if (sum !== null)
@@ -90,7 +92,7 @@ class Others {
                 .then(ids => ids.length ? p.getResultMetas(ids.slice(0, most), cancel) : [])
                 .then(metas => {
                     if (!cancel.is_cancelled() && metas.length)
-                        tell(files, metas.map(m => ({name: m.name, sub: m.description?.replace(/\s+/g, ' ') || p.appInfo.get_name(), picture: (parent, r) => {
+                        tell(metas.map(m => ({name: m.name, sub: m.description?.replace(/\s+/g, ' ') || p.appInfo.get_name(), picture: (parent, r) => {
                             const i = m.createIcon?.(30);
                             i ? put(i, r, parent) : glyph('text-x-generic-symbolic', BLUE)(parent, r);
                         }, act: () => p.activateResult(m.id, terms)})));
@@ -120,7 +122,7 @@ export function openFinder(shell, apps) {
     const every = apps ? installed() : [];
     others = new Others();
 
-    let items = [], pick = 0, wait = null;
+    let items = [], pick = 0, wait = null, chosen = null;
     const high = new Spring(0, 17, 1), roll = new Spring(0, 28, 1);
     const sheet = new Sheet({
         name: apps ? 'apps' : 'search', x: mx + (mw - w) / 2, y: my + y0, fade: 140, shade: 'note',
@@ -190,7 +192,7 @@ export function openFinder(shell, apps) {
         roll.to(Math.min(Math.max(to, 0), Math.max(full() - high.end, 0)));
         mover.go();
     };
-    const choose = i => {
+    const choose = (i, still = false) => {
         pick = Math.min(Math.max(i, 0), items.length - 1);
         // Apps show where the keyboard is only once it is used.
         lit.visible = items.length > 0 && (!apps || Boolean(said) || i > 0);
@@ -198,6 +200,8 @@ export function openFinder(shell, apps) {
             return;
         const r = place(pick);
         put(lit, apps ? rect(r.x + 8, r.y + 2, r.w - 16, r.h - 2) : r);
+        if (still)
+            return;
         if (r.y - 12 < roll.end)
             reach(r.y - 12);
         else if (r.y + r.h + 12 > roll.end + high.end)
@@ -211,48 +215,66 @@ export function openFinder(shell, apps) {
         sheet.close();
         item.act();
     };
+    const go = i => {
+        chosen = 'key';
+        choose(i);
+        // The keyboard stays in the field, so a screen reader has to be told.
+        if (items[pick])
+            entry.get_accessible()?.emit('notification', items[pick].name, Atk.Live.POLITE);
+        return true;
+    };
     function keys(symbol) {
         switch (symbol) {
-        case Clutter.KEY_Down: choose(pick + cols); return true;
-        case Clutter.KEY_Up: choose(pick - cols); return true;
-        case Clutter.KEY_Page_Down: choose(pick + 4 * cols); return true;
-        case Clutter.KEY_Page_Up: choose(pick - 4 * cols); return true;
-        case Clutter.KEY_Tab: choose((pick + 1) % Math.max(items.length, 1)); return true;
-        case Clutter.KEY_ISO_Left_Tab: choose((pick - 1 + items.length) % Math.max(items.length, 1)); return true;
+        case Clutter.KEY_Down: return go(pick + cols);
+        case Clutter.KEY_Up: return go(pick - cols);
+        case Clutter.KEY_Page_Down: return go(pick + 4 * cols);
+        case Clutter.KEY_Page_Up: return go(pick - 4 * cols);
+        case Clutter.KEY_Tab: return go((pick + 1) % Math.max(items.length, 1));
+        case Clutter.KEY_ISO_Left_Tab: return go((pick - 1 + items.length) % Math.max(items.length, 1));
         case Clutter.KEY_Left: case Clutter.KEY_Right:
             if (!apps || said)
                 return false;
-            choose(pick + (symbol === Clutter.KEY_Left ? -1 : 1));
-            return true;
+            return go(pick + (symbol === Clutter.KEY_Left ? -1 : 1));
         case Clutter.KEY_Return: case Clutter.KEY_KP_Enter: case Clutter.KEY_ISO_Enter: run(pick); return true;
         }
         return false;
     }
 
     const show = next => {
+        items.filter(i => !next.includes(i)).forEach(i => i.view.destroy());
+        // What comes late joins the rows that are there, as one of them may be chosen or held already.
+        const late = next.some(i => i.view), on = late && chosen ? items[pick] : next[0];
         items = next;
-        list.get_children().filter(c => c !== lit).forEach(c => c.destroy());
         items.forEach((item, i) => {
             const r = place(i);
-            if (apps) {
-                press(list, rect(r.x + 8, r.y + 4, r.w - 16, r.h - 8), 16, item.name, () => run(i));
-                item.picture(list, rect(r.x + r.w / 2 - 38, r.y + 7, 76, 76));
-                text(list, item.name, rect(r.x + 4, r.y + 83, r.w - 8, 18), 12.5, MEDIUM, ink.text, 'center');
+            if (item.view) {
+                put(item.view, r);
                 return;
             }
-            press(list, r, 14, item.name, () => run(i)).connect('motion-event', () => {
-                if (i !== pick)
-                    choose(i);
+            const view = item.view = box(list, r), at = () => items.indexOf(item);
+            if (apps) {
+                press(view, rect(8, 4, r.w - 16, r.h - 8), 16, item.name, () => run(at()));
+                item.picture(view, rect(r.w / 2 - 38, 7, 76, 76));
+                text(view, item.name, rect(4, 83, r.w - 8, 18), 12.5, MEDIUM, ink.text, 'center');
+                return;
+            }
+            press(view, rect(0, 0, r.w, r.h), 14, item.name, () => run(at())).connect('motion-event', () => {
+                chosen = 'pointer';
+                if (at() !== pick)
+                    choose(at());
                 return Clutter.EVENT_PROPAGATE;
             });
-            const middle = r.y + r.h / 2;
-            item.picture(list, rect(21, middle - 15, 30, 30));
-            text(list, item.name, rect(71.5, middle - 22.3, w - 71.5 - 20, 22), 15.7, REGULAR, ink.text);
-            text(list, item.sub, rect(71.5, middle + 0.3, w - 71.5 - 20, 22), 14.4, REGULAR, ink.dim);
+            const wide = w - 71.5 - 20;
+            item.picture(view, rect(11, r.h / 2 - 15, 30, 30));
+            text(view, item.name, rect(61.5, r.h / 2 - 22.3, wide, 22), 15.7, REGULAR, ink.text);
+            text(view, item.sub, rect(61.5, r.h / 2 + 0.3, wide, 22), 14.4, REGULAR, ink.dim);
         });
         high.to(Math.min(full(), most));
-        roll.jump(0);
-        choose(0);
+        if (!late) {
+            chosen = null;
+            roll.jump(0);
+        }
+        choose(items.indexOf(on), late && chosen !== 'key');
         mover.go();
     };
     const ask = () => {
@@ -273,14 +295,11 @@ export function openFinder(shell, apps) {
             show([]);
             return;
         }
-        const rows = known(shell, query), files = [], rest = [];
-        const all = () => [...rows, ...files, ...rest, web(query)];
-        show(all());
-        wait = later(120, () => others.ask(query, Math.max(2, 8 - rows.length), (isFile, found) => {
-            (isFile ? files : rest).push(...found);
-            const at = pick;
-            show(all());
-            choose(at);
+        const rows = known(shell, query), last = web(query);
+        show([...rows, last]);
+        wait = later(120, () => others.ask(query, Math.max(2, 8 - rows.length), found => {
+            rows.push(...found);
+            show([...rows, last]);
         }));
     };
 

@@ -51,7 +51,11 @@ export function evaluate(text) {
     }
     try {
         const v = sum();
-        return i === s.length && Number.isFinite(v) ? String(Number(v.toPrecision(Number.isSafeInteger(v) ? 15 : 12))) : null;
+        if (i !== s.length || !Number.isFinite(v))
+            return null;
+        // Whole numbers stay exact unless a fraction went into them. One that is too large for that must not look exact.
+        const near = Number(v.toPrecision(!Number.isSafeInteger(v) ? 12 : /[.%/]/.test(s) ? 15 : 17));
+        return Math.abs(v) > Number.MAX_SAFE_INTEGER ? near.toExponential() : String(near);
     } catch {
         return null;
     }
