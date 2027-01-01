@@ -26,6 +26,8 @@ import {Windows} from './parts/windows.js';
 export default class LinacOS extends Extension {
     enable() {
         this.on = true;
+        // GNOME does not turn extensions off at logout. It crashes when our glass outlives the windows.
+        this.end = Main.layoutManager.uiGroup.connect('destroy', () => this.disable());
         env.start(this);
         startGlass();
         try {
@@ -100,6 +102,7 @@ export default class LinacOS extends Extension {
         if (!this.on)
             return;
         this.on = false;
+        Main.layoutManager.uiGroup.disconnect(this.end);
         if (this.mode)
             Main.sessionMode.disconnect(this.mode);
         this.mode = 0;
