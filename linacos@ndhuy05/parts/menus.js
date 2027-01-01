@@ -10,7 +10,7 @@ import {FILES, lookup, open, settings} from '../lib/apps.js';
 import {css, fill, icon, inks, measure, put, rect, REGULAR, SIDE, text, TOP, WHITE} from '../lib/draw.js';
 import {env} from '../lib/env.js';
 import {later} from '../lib/later.js';
-import {Sheet} from '../lib/sheet.js';
+import {openSheet, Sheet} from '../lib/sheet.js';
 import {sign} from '../lib/signs.js';
 import {center, front, now, snap, type, windowsOf} from '../lib/windows.js';
 
@@ -94,8 +94,8 @@ export function openMenu(rows, {on, x, y, ms = 0, above = false, step, over, out
         },
         key(symbol) {
             switch (symbol) {
-            case Clutter.KEY_Down: return move(1);
-            case Clutter.KEY_Up: return move(-1);
+            case Clutter.KEY_Down: case Clutter.KEY_Tab: return move(1);
+            case Clutter.KEY_Up: case Clutter.KEY_ISO_Left_Tab: return move(-1);
             case Clutter.KEY_Left: return step?.(-1) ?? false;
             case Clutter.KEY_Right: return step?.(1) ?? false;
             case Clutter.KEY_Return: case Clutter.KEY_KP_Enter: case Clutter.KEY_space:
@@ -109,7 +109,9 @@ export function openMenu(rows, {on, x, y, ms = 0, above = false, step, over, out
     sheet.root.connect('touch-event', (_, e) => {
         if (e.type() !== Clutter.EventType.TOUCH_END)
             return Clutter.EVENT_PROPAGATE;
-        choose(rowAt(e.get_coords()[1] / env.unit));
+        const [px, py] = e.get_coords().map(v => v / env.unit), i = rowAt(py);
+        // The finger that closes it beside its rows is lifted while it fades.
+        choose(openSheet() === sheet && px >= x && px < x + w && rows[i]?.live && !rows[i].line ? i : -1);
         act();
         return Clutter.EVENT_STOP;
     });
@@ -159,7 +161,7 @@ export function rowsOf(which, app, shell) {
     const id = app?.get_id() ?? '', win = front(), own = windowsOf(app);
     const some = own.includes(win), term = terminal(id), files = id === FILES;
     // The window may close while its menu is open, and GNOME crashes when it moves one that is gone.
-    const still = f => () => win.get_workspace() && f();
+    const still = f => () => win.get_workspace() && f(), each = f => () => own.filter(w => w.get_workspace()).forEach(f);
     // The keys go to the window, which has the keyboard again a moment after the menu closed, if no other took it.
     const keys = (label, shown, ...names) => r(label, () => later(60, () => win === front() && type(...names)), {key: shown, live: some});
     const ctrl = (label, k, name = k.toLowerCase()) => keys(label, `Ctrl+${k}`, 'Control_L', name);
@@ -198,11 +200,11 @@ export function rowsOf(which, app, shell) {
     case 'app': return [
         ...actionsOf(app),
         LINE,
-        r('Minimize', () => own.forEach(w => w.minimize()), {live: own.length > 0}),
+        r('Minimize', each(w => w.minimize()), {live: own.length > 0}),
         r('Minimize Other Apps', () => shell.others(app).forEach(w => w.minimize())),
         r('Restore All Windows', () => shell.everyone().forEach(w => w.unminimize())),
         LINE,
-        r(closeAll(own.length), () => own.forEach(w => w.delete(now())), {live: own.length > 0}),
+        r(closeAll(own.length), each(w => w.delete(now())), {live: own.length > 0}),
     ];
     case 'File': return [
         r('New Window', () => app.open_new_window(-1), {live: Boolean(app?.can_open_new_window())}),
@@ -210,7 +212,7 @@ export function rowsOf(which, app, shell) {
         !term && !files && ctrl('New', 'N'),
         !term && !files && ctrl('Open…', 'O'),
         LINE,
-        r('Close Window', () => win?.delete(now()), {live: some}),
+        r('Close Window', still(() => win.delete(now())), {live: some}),
         !term && !files && ctrl('Save', 'S'),
         LINE,
         !term && !files && ctrl('Print…', 'P'),
@@ -243,7 +245,7 @@ export function rowsOf(which, app, shell) {
             LINE,
             r('Mission Control', () => shell.mission()),
             LINE,
-            ...own.slice(0, 12).map(w => r(short(w.get_title() ?? ''), () => Main.activateWindow(w), {check: w === win})),
+            ...own.slice(0, 12).map(w => r(short(w.get_title() ?? ''), () => w.get_workspace() && Main.activateWindow(w), {check: w === win})),
         ];
     }
     case 'Help': return [keys(`${app?.get_name() ?? 'App'} Help`, 'F1', 'F1'), LINE, r('Ubuntu Help', () => open('help:ubuntu-help'))];

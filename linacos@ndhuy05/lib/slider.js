@@ -33,8 +33,19 @@ export function track(parent, value, from, to, y, name) {
 
 export function tie(slider, source) {
     const ties = ['maximum-value', 'overdrive-start', 'value'].map(p => source.bind_property(p, slider, p, twoWay));
-    slider.connect('destroy', () => ties.forEach(t => t.unbind()));
-    slider.connect('drag-end', () => source.emit('drag-end'));
+    let held = false;
+    for (const what of ['drag-begin', 'drag-end']) {
+        slider.connect(what, () => {
+            held = what === 'drag-begin';
+            source.emit(what);
+        });
+    }
+    slider.connect('destroy', () => {
+        ties.forEach(t => t.unbind());
+        // The screen may lock in the middle of a drag, and GNOME would wait for its end.
+        if (held)
+            source.emit('drag-end');
+    });
 }
 
 /** Has `make(value)` draw a slider in `parent` for how bright the screen `on` is, or calls `none`. */

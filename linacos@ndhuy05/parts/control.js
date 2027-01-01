@@ -268,6 +268,12 @@ export function openControl(shell) {
             again();
             return;
         }
+        const parts = v => v.get_children().filter(c => c.can_focus);
+        if (views.some(v => parts(v).some(c => c.pressed))) {
+            again();
+            return;
+        }
+        const focus = global.stage.key_focus, at = views.findIndex(v => parts(v).includes(focus)), nth = at < 0 ? -1 : parts(views[at]).indexOf(focus);
         ink = tone();
         tiles().forEach((t, i) => {
             // The sliders stay, or drawing them again would end a drag.
@@ -277,6 +283,8 @@ export function openControl(shell) {
             bulge(i, 0);
             t.draw(views[i]);
         });
+        if (at >= 0 && global.stage.key_focus !== focus)
+            parts(views[at])[nth]?.grab_key_focus();
     };
     let soon = null;
     const again = () => {
@@ -290,10 +298,14 @@ export function openControl(shell) {
         for (const what of ['checked', 'subtitle', 'visible'])
             signals.push([t, t.connect(`notify::${what}`, again)]);
     }
-    for (const p of quick.players)
-        signals.push([p, p.connect('changed', again)]);
-    if (quick.music)
-        signals.push([quick.music, quick.music.connect('player-removed', again)]);
+    const hear = p => signals.push([p, p.connect('changed', again)]);
+    quick.players.forEach(hear);
+    if (quick.music) {
+        signals.push([quick.music, quick.music.connect('player-removed', again)], [quick.music, quick.music.connect('player-added', (_, p) => {
+            hear(p);
+            again();
+        })]);
+    }
     const dark = shell.bar.light('control');
     draw();
     sheet.open(300, {x: mx + mw - 110, y: my + 15, k: 0.92});

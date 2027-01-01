@@ -50,6 +50,7 @@ export class Bar {
             [backdrop, backdrop.connect('changed', () => this.look())],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this.spread())],
             [Main.layoutManager, Main.layoutManager.connect('startup-complete', () => this.look())],
+            [global.display, global.display.connect('in-fullscreen-changed', () => this.look())],
             [global.stage, global.stage.connect('notify::key-focus', () => this.focused && this.tucks[0]?.to(0))],
             [Main.sessionMode, Main.sessionMode.connect('updated', () => this.hidden.forEach(c => c.hide()))],
         ];
@@ -161,11 +162,14 @@ export class Bar {
         this.unlook?.();
         // A new wallpaper takes a second to fade in.
         this.unlook = later(1200, () => {
-            const m = Main.layoutManager.primaryMonitor, shot = new Shell.Screenshot();
-            if (!m)
+            const m = Main.layoutManager.primaryMonitor;
+            // A window over all of it says nothing about the wallpaper.
+            if (!m || m.inFullscreen)
                 return;
             const lumas = [];
             for (let i = 0; i < 12; i++) {
+                // One of them remembers only the last place it was asked for.
+                const shot = new Shell.Screenshot();
                 shot.pick_color(Math.round(m.x + m.width * (i + 0.5) / 12), m.y + 2, (_, res) => {
                     const [, c] = shot.pick_color_finish(res);
                     lumas.push((0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 255);
@@ -193,7 +197,7 @@ export class Bar {
 
     // `kind` is `menu`, or the name of the panel that the place opens. `lit` is how wide it lights up.
     place(side, on, x, w, which, name, kind = 'menu', lit = w) {
-        const actor = put(new St.Widget({reactive: true, accessible_name: name, accessible_role: Atk.Role.MENU}), rect(Math.round(x), 0, w, HIGH), side);
+        const actor = put(new St.Widget({reactive: true, can_focus: true, accessible_name: name, accessible_role: Atk.Role.MENU}), rect(Math.round(x), 0, w, HIGH), side);
         const back = fill(actor, rect((w - lit) / 2, 3, lit, HIGH - 6), 12, [...this.ink.slice(0, 3), 0.12]);
         back.visible = this.lit?.which === which && this.lit.on === on;
         const item = {actor, back, which, kind, side, on};
@@ -202,6 +206,19 @@ export class Bar {
             return Clutter.EVENT_STOP;
         };
         actor.connect('button-press-event', down);
+        actor.connect('key-press-event', (_, e) => {
+            if (![Clutter.KEY_Return, Clutter.KEY_KP_Enter, Clutter.KEY_space, Clutter.KEY_Down].includes(e.get_key_symbol()))
+                return Clutter.EVENT_PROPAGATE;
+            // The rows act on the window in front, which is to have the keyboard again after the menu.
+            global.display.focus_default_window(e.get_time());
+            // That draws the titles again, and another program may not have this one.
+            const fresh = this.items.find(i => i.which === which && i.on === on);
+            if (fresh)
+                this.press(fresh);
+            return Clutter.EVENT_STOP;
+        });
+        actor.connect('key-focus-in', () => back.set({opacity: 255, visible: true}));
+        actor.connect('key-focus-out', () => (back.visible = this.lit === item));
         actor.connect('touch-event', (_, e) => e.type() === Clutter.EventType.TOUCH_BEGIN ? down() : Clutter.EVENT_PROPAGATE);
         this.items.push(item);
         if (back.visible)
@@ -209,18 +226,24 @@ export class Bar {
         return actor;
     }
 
-    wipe(side) {
+    /** Empties a side for `again` to draw it. The keyboard stays where it was. */
+    wipe(side, again) {
+        const at = this.items.find(i => i.side === side && i.actor.has_key_focus())?.which;
+        if (at)
+            global.stage.set_key_focus(null);
         side.destroy_all_children();
         this.items = this.items.filter(i => i.side !== side);
+        again?.();
+        if (at)
+            this.items.find(i => i.side === side && i.which === at)?.actor.grab_key_focus();
     }
 
     drawLeft() {
         this.app = frontApp();
-        this.strips.forEach(s => this.fillLeft(s));
+        this.strips.forEach(s => this.wipe(s.left, () => this.fillLeft(s)));
     }
 
     fillLeft({left, on}) {
-        this.wipe(left);
         const logo = this.place(left, on, 10, 34, 'logo', 'System');
         icon(logo, LOGO, rect(7.5, 5.5, 19, 19), this.ink);
         let x = 43.5;
@@ -236,7 +259,7 @@ export class Bar {
 
     drawRight() {
         // The waves run up while it looks for its network.
-        const joins = /acquiring/.test(quick.wifi?.icon_name ?? '');
+        const joins = quick.wifi?.visible && /acquiring/.test(quick.wifi.icon_name ?? '');
         this.wave = joins ? ((this.wave ?? 0) + 1) % 4 : undefined;
         if (joins && moves()) {
             this.beat ??= later(350, () => {
@@ -244,11 +267,10 @@ export class Bar {
                 this.drawRight();
             });
         }
-        this.strips.forEach(s => this.fillRight(s));
+        this.strips.forEach(s => this.wipe(s.right, () => this.fillRight(s)));
     }
 
     fillRight({root, right, on}) {
-        this.wipe(right);
         const c = this.ink;
         let x = 0;
         const add = (w, which, name, kind, lit = 45) => {
@@ -261,15 +283,18 @@ export class Bar {
             const [level, plugged] = [b.Percentage / 100, b.State !== 2];
             battery(add(43.5, 'battery', `Battery, ${Math.round(b.Percentage)}%`), 20.75, 15, level, plugged, !plugged && level <= 0.2 ? hex(0xff3b30) : c, c);
         }
-        const {wifi, wired} = quick;
-        if (wifi || wired?.visible) {
-            const name = wifi?.icon_name ?? '';
+        const {wired} = quick;
+        if (quick.wifi || wired?.visible) {
+            // It keeps its last state when its device is pulled out.
+            const wifi = quick.wifi?.visible ? quick.wifi : null, name = wifi?.icon_name ?? '';
             const signal = /signal-(\w+)/.exec(name)?.[1];
+            // GNOME has another sign for a network without the internet, and for one that is shared from here.
+            const bars = () => SIGNAL[signal] ?? (/hotspot/.test(name) ? 3 : quick.networks.find(n => n.active)?.bars ?? 0);
             const spot = add(36.5, 'wifi', 'Network');
             if (wired?.checked && !(wifi?.checked && SIGNAL[signal]))
                 sign(spot, 'wired', 18.25, 15, c);
             else
-                waves(spot, 18.25, 15, this.wave ?? (wifi?.checked ? SIGNAL[signal] ?? 0 : 0), c);
+                waves(spot, 18.25, 15, this.wave ?? (wifi?.checked ? bars() : 0), c);
         }
         sign(add(32, 'search', 'Search', 'search'), 'search', 16, 15, c);
         sign(add(38.6, 'control', 'Control Center', 'control'), 'switches', 19.3, 15, c);
@@ -331,7 +356,8 @@ export class Bar {
             this.open(next, 0);
             return true;
         };
-        const [x] = item.actor.get_transformed_position();
+        // A title that was drawn a moment ago has no place of its own on the screen yet.
+        const x = item.side.get_transformed_position()[0] + item.actor.x;
         const dark = this.light(item.which, item.on);
         const how = {
             on: item.on, ms, x: x / env.unit, right: (x + item.actor.width) / env.unit, y: Main.layoutManager.monitors[item.on].y / env.unit + TOP, step: beside, closed: dark, outside: (px, py) => this.outside(px, py),
