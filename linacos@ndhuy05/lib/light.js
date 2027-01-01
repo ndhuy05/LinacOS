@@ -72,6 +72,9 @@ export function dial(name, done) {
     }
     ask(said => {
         known = buses(said);
+        // Searching takes seconds, so one that it did not find is not searched for again. Without the program it says nothing.
+        if (said && !known.has(name))
+            known.set(name, null);
         read();
     }, 'detect');
 }

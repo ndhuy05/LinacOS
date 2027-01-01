@@ -28,6 +28,7 @@ export class Frost {
             return;
         const glass = new Glass([], menu ? 'popup' : null);
         actor.insert_child_at_index(glass, 0);
+        let thinned = false;
         const fit = () => {
             const frame = win.get_frame_rect(), whole = win.get_buffer_rect(), u = env.unit;
             if (menu) {
@@ -46,10 +47,12 @@ export class Frost {
             glass.visible = Boolean(win.gtk_application_id) && win.get_window_type() === Meta.WindowType.NORMAL && !win.is_fullscreen();
             // The shell does not draw what lies under solid parts of a window. The glass would then
             // blur what stood there before. A hair of transparency makes it draw all.
-            thin(actor, glass, glass.visible ? 254 : 255);
+            // Others keep what they set themselves.
+            if (glass.visible || thinned)
+                thin(actor, glass, (thinned = glass.visible) ? 254 : 255);
             glass.set([{make: 'side', x: 0, y: 0, w, h: frame.height / u, r: win.is_maximized() ? 0 : RADIUS, round: true}]);
         };
-        const ids = ['size-changed', 'notify::gtk-application-id', 'notify::window-type'].map(s => win.connect(s, fit));
+        const ids = ['size-changed', 'notify::fullscreen', 'notify::gtk-application-id', 'notify::window-type'].map(s => win.connect(s, fit));
         const gone = actor.connect('destroy', () => {
             ids.forEach(id => win.disconnect(id));
             this.panes.delete(actor);
@@ -57,7 +60,8 @@ export class Frost {
         this.panes.set(actor, {fit, undo() {
             ids.forEach(id => win.disconnect(id));
             actor.disconnect(gone);
-            thin(actor, glass, 255);
+            if (thinned)
+                thin(actor, glass, 255);
             glass.destroy();
         }});
         fit();

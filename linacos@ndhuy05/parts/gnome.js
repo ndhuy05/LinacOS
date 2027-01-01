@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -44,14 +45,19 @@ export class Gnome {
         }
     }
 
-    // Only when a person turns LinacOS off, not when the screen locks.
+    // Only when a person turns LinacOS off or removes it, not when the screen locks.
     giveBack() {
         const {uuid} = this.shell, {settings} = env;
-        if (global.settings.get_strv('enabled-extensions').includes(uuid) || !settings.get_boolean('other-dock'))
+        if (Main.extensionManager.lookup(uuid)?.state !== ExtensionState.DEACTIVATING || !settings.get_boolean('other-dock'))
             return;
-        settings.set_boolean('other-dock', false);
         // GNOME is in the middle of going through its extensions.
-        setTimeout(() => Main.extensionManager.enableExtension(OTHER_DOCK), 0);
+        setTimeout(() => {
+            // LinacOS is there again after a reload.
+            if (env.settings)
+                return;
+            settings.set_boolean('other-dock', false);
+            Main.extensionManager.enableExtension(OTHER_DOCK);
+        }, 0);
     }
 
     destroy() {

@@ -409,8 +409,10 @@ export class StageCopier {
         const fx0 = Math.max(Math.floor(x0 * scale) + ox, 0);
         const fy0 = Math.max(Math.floor(y0 * scale) + oy, 0);
         // One size wherever the rect lies, or a glass that moves would need new textures in every frame.
-        const fx1 = Math.min(fx0 + Math.ceil((x1 - x0) * scale - 0.01) + 1, fb.get_width());
-        const fy1 = Math.min(fy0 + Math.ceil((y1 - y0) * scale - 0.01) + 1, fb.get_height());
+        // In steps, or one that grows would need them too.
+        const up = v => Math.ceil((v * scale - 0.01) / 16) * 16 + 1;
+        const fx1 = Math.min(fx0 + up(x1 - x0), fb.get_width());
+        const fy1 = Math.min(fy0 + up(y1 - y0), fb.get_height());
         if (!(fx1 > fx0) || !(fy1 > fy0))
             return { copy, missed: false, fresh: false };
         const rect = [(fx0 - ox) / scale, (fy0 - oy) / scale, (fx1 - ox) / scale, (fy1 - oy) / scale];

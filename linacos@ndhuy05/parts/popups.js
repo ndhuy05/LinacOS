@@ -131,6 +131,9 @@ export class Popups {
     }
 
     menu = pointer => {
+        // The keyboard on the screen stays as GNOME draws it.
+        if (pointer.has_style_class_name('keyboard-subkeys-boxpointer'))
+            return;
         const quick = pointer.bin.child?.has_style_class_name('quick-settings');
         this.beside(pointer, pointer, 'menu', quick ? 28 : 12);
     };

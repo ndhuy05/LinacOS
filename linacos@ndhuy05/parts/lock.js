@@ -339,6 +339,9 @@ export class Lock {
                 if (y === undefined)
                     return ease({onComplete, ...rest});
                 const comes = y === 0;
+                // After the password GNOME first takes it away at once, and then again slowly.
+                if (!comes && !rest.duration && !Main.sessionMode.isGreeter)
+                    return onComplete?.();
                 if (comes) {
                     // GNOME has hidden the desktop by now, so the wallpaper is there at once. The group only counts the time.
                     group.set({translation_y: 0, opacity: 254});

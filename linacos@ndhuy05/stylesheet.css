@@ -44,6 +44,7 @@
 .linacos-light .modal-dialog-button { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.9); }
 .linacos-light .modal-dialog-button:hover, .linacos-light .modal-dialog-button:active { background-color: rgba(0, 0, 0, 0.17); }
 .linacos-on .modal-dialog-button:default { background-color: #007aff; color: white; box-shadow: none; border: none; }
+.linacos-on .modal-dialog-button:insensitive { background-color: rgba(128, 128, 128, 0.2); color: rgba(128, 128, 128, 0.8); }
 .linacos-on .prompt-dialog { width: 272px; }
 .linacos-on .prompt-dialog, .linacos-on .prompt-dialog-password-layout { spacing: 6px; }
 .linacos-on .prompt-dialog-password-layout .prompt-dialog-password-entry { width: 250px; }
